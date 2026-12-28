@@ -1,0 +1,589 @@
+[hidden] {
+  display: none !important;
+}
+aside {
+  scrollbar-width: thin;
+  scrollbar-color: #cee1d8 transparent;
+}
+aside .brand {
+  padding-top: 15px;
+}
+nav p {
+  margin: 14px 15px 5px;
+}
+nav a {
+  height: 37px;
+  margin: 2px 0;
+}
+.sidefoot {
+  padding: 14px 3px;
+}
+@media (min-height: 1000px) {
+  nav a {
+    height: 42px;
+  }
+  nav p {
+    margin-top: 20px;
+  }
+}
+@media (max-height: 850px) {
+  nav a {
+    height: 33px;
+  }
+  nav p {
+    margin-top: 8px;
+  }
+  .sidefoot {
+    padding: 8px 3px;
+  }
+  .local {
+    padding: 8px 13px;
+  }
+}
+.nutFlow,
+.scenarioStrip,
+.peanutRef {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-radius: var(--radius);
+  background: #fff;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.nutFlow button,
+.assistantIntro {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  padding: 20px;
+}
+.nutFlow button:hover {
+  background: #edf8f0;
+}
+.nutFlow button > svg {
+  margin-left: auto;
+  color: #9aafa6;
+}
+.nutFlow button i,
+.assistantIntro i {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: #e6f6ed;
+  color: #147652;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+}
+.nutFlow button:nth-child(2) i {
+  background: #fff3dc;
+  color: #a66c14;
+}
+.nutFlow button:nth-child(3) i {
+  background: #e7f0ff;
+  color: #4372a8;
+}
+.nutFlow b {
+  font-size: 15px;
+}
+.nutFlow p {
+  font-size: 12px;
+  margin-top: 2px;
+}
+.nutTotals .stat {
+  padding: 19px 22px;
+}
+.nutTotals strong {
+  font-size: clamp(21px, 2vw, 29px);
+}
+.nutTotals .stat:nth-child(1) {
+  border-top: 3px solid #57aa80;
+}
+.nutTotals .stat:nth-child(2) {
+  border-top: 3px solid #deac5b;
+}
+.nutTotals .stat:nth-child(3) {
+  border-top: 3px solid #6e9acc;
+}
+.nutTotals .stat:nth-child(4) {
+  border-top: 3px solid #21896e;
+}
+.nline {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 10px 0;
+}
+.nline > label {
+  flex: 1;
+  min-width: 0;
+}
+.nline > label:first-child {
+  flex: 1.55;
+}
+.nline button {
+  height: 41px;
+}
+#nl-inputs label:first-child {
+  flex: 2;
+}
+.nBlock {
+  padding: 12px 16px;
+  background: #f5f8f6;
+  border: 1px solid #e3ede8;
+  border-radius: 10px;
+  margin: 14px 0;
+}
+.nBlock .cardhead {
+  margin: 0;
+}
+.nBlock h3 {
+  font-size: 14px;
+}
+.nBlock .inputbox i {
+  white-space: nowrap;
+}
+.nBlock input {
+  padding: 8px 10px;
+}
+.totalLine {
+  margin: 14px 0 8px;
+  padding: 13px 16px;
+  background: #edf7f0;
+  color: #245641;
+  line-height: 2;
+  border-radius: 9px;
+}
+.totalLine b {
+  font-size: 16px;
+  color: #006845;
+}
+.ticket .kv {
+  gap: 15px;
+}
+.ticket .kv b {
+  overflow-wrap: anywhere;
+}
+.modalbody .ticket {
+  font-size: 14px;
+}
+#quickPerson {
+  padding: 14px;
+  background: #f2f8f3;
+  border-radius: 10px;
+  margin-bottom: 15px;
+}
+#nutPreview {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 3px 10px #1a493010;
+  z-index: 2;
+}
+.scenarioStrip {
+  background: linear-gradient(105deg, #134d3a, #17614b 55%, #1b7356);
+  color: #fff;
+  padding: 23px 0;
+  min-height: 138px;
+}
+.scenarioStrip > div {
+  padding: 0 24px;
+  border-left: 1px solid #ffffff25;
+}
+.scenarioStrip p,
+.scenarioStrip span {
+  color: #d6ebde;
+  font-size: 13px;
+}
+.scenarioStrip strong {
+  display: block;
+  letter-spacing: 0.01em;
+  font-size: clamp(21px, 2vw, 30px);
+  margin: 3px 0;
+  overflow-wrap: anywhere;
+}
+.scenarioStrip div:first-child strong {
+  color: #ffda87;
+}
+#nutSim td input {
+  min-width: 94px;
+  width: 106px;
+  height: 34px;
+  font-size: 13px;
+}
+#nutSim td {
+  padding: 10px 12px;
+}
+#nutSim > .hint,
+.nutBottom .hint,
+.chatSide .hint {
+  margin-top: 16px;
+}
+.nutBottom .callout {
+  margin-top: 15px;
+}
+.nutBottom .kv b {
+  white-space: nowrap;
+}
+.peanutRef {
+  padding: 18px;
+  gap: 15px;
+  align-items: center;
+  background: #f0f8f3;
+  border: none;
+  margin: 20px 0;
+}
+.peanutRef h2 {
+  font-size: 22px;
+  color: var(--green);
+  margin-top: 5px;
+}
+.scrollTabs {
+  overflow: auto;
+}
+.scrollTabs .tabs {
+  background: #e8efeb;
+}
+.scrollTabs .btn {
+  white-space: nowrap;
+}
+.connGrid,
+.chatLayout {
+  align-items: start;
+}
+.connGrid form > label {
+  display: block;
+  margin: 16px 0;
+}
+.connGrid .hint {
+  line-height: 1.9;
+}
+.connGrid .formerror {
+  min-height: 12px;
+}
+.connected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #ecf7f1;
+  border-radius: 8px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+}
+.chatLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: var(--gap);
+}
+.assistantIntro {
+  padding: 0;
+  margin-bottom: 20px;
+}
+.assistantIntro i {
+  background: #147653;
+  color: white;
+}
+.assistantIntro p {
+  margin-top: 4px;
+}
+.chatPanel {
+  min-width: 0;
+}
+.chatPanel .btn.small {
+  font-weight: 400;
+}
+.chatPanel textarea {
+  width: 100%;
+  display: block;
+  background: transparent;
+  border: 0;
+  resize: vertical;
+  font: inherit;
+  min-height: 76px;
+  outline: 0;
+}
+.chatPanel form {
+  padding: 14px 16px;
+  border: 1px solid #bdcec4;
+  border-radius: 13px;
+}
+.chatPanel form:focus-within {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px #15946813;
+}
+.chatPanel form .actions {
+  justify-content: space-between;
+  align-items: end;
+}
+.chatPanel form label {
+  max-width: 64%;
+}
+.chatPanel form select {
+  height: 35px;
+  padding: 4px 10px;
+}
+.chatPanel form label span {
+  font-size: 12px;
+  color: var(--muted);
+}
+#contextPreview {
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.95;
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+}
+.chatSide {
+  min-width: 0;
+}
+#messages {
+  min-height: 240px;
+  max-height: 46vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 0;
+}
+.bubble {
+  align-self: start;
+  max-width: 90%;
+  color: #264637;
+  background: #f1f6f3;
+  border-radius: 0 15px 15px 15px;
+  padding: 13px 18px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bubble b {
+  color: var(--green);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+.bubble.user {
+  align-self: end;
+  background: #157651;
+  color: #fff;
+  border-radius: 15px 0 15px 15px;
+}
+#feedResults .filters {
+  margin: 15px 0;
+}
+#feedResults .chart {
+  margin: 15px 0;
+}
+#feedBody .filters > span {
+  line-height: 1.6;
+}
+@media (max-width: 1150px) {
+  .chatLayout {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+  .nutFlow button {
+    padding: 15px;
+    gap: 9px;
+  }
+  .nutFlow button > svg {
+    display: none;
+  }
+  .nutFlow p {
+    font-size: 11px;
+  }
+  .scenarioStrip > div {
+    padding: 0 13px;
+  }
+  .nutFlow,
+  .peanutRef {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 790px) {
+  .scenarioStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 0;
+    padding: 16px 0;
+  }
+  .chatLayout,
+  .nutBottom,
+  .connGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scenarioStrip p,
+  .scenarioStrip span {
+    font-size: 11px;
+  }
+  .nline {
+    flex-wrap: wrap;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+  }
+  .nline > label,
+  .nline > label:first-child,
+  #nl-inputs label:first-child {
+    flex: 1 1 42%;
+  }
+  .nline button {
+    height: 33px;
+  }
+  .nBlock {
+    padding: 10px;
+  }
+  .nBlock h3 {
+    font-size: 12px;
+  }
+  .nutFlow button {
+    padding: 12px 8px;
+  }
+  .nutFlow b {
+    font-size: 13px;
+  }
+  .nutFlow button i {
+    width: 35px;
+    height: 35px;
+  }
+  .nutFlow p {
+    font-size: 10px;
+  }
+  .nutTotals .stat {
+    padding: 12px;
+  }
+  .nutTotals .stat span {
+    font-size: 11px;
+  }
+  .nutTotals strong {
+    font-size: 19px;
+  }
+  .peanutRef h2 {
+    font-size: 16px;
+  }
+  .peanutRef {
+    padding: 12px;
+  }
+  .peanutRef label {
+    font-size: 12px;
+  }
+  #messages {
+    min-height: 135px;
+  }
+  .hero .actions {
+    flex-wrap: wrap;
+  }
+  .modalbody footer {
+    flex-wrap: wrap;
+  }
+  #nutPreview {
+    font-size: 12px;
+    padding: 8px;
+    position: static;
+  }
+  .ticket .kv {
+    flex-wrap: wrap;
+  }
+}
+@media print {
+  body.printTicket #app {
+    display: none;
+  }
+  body.printTicket dialog[open] {
+    display: block;
+    position: static;
+    inset: auto;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    box-shadow: none;
+  }
+  body.printTicket dialog::backdrop {
+    background: white;
+  }
+  body.printTicket .modalhead button,
+  body.printTicket footer {
+    display: none;
+  }
+  body.printTicket .ticket .btn {
+    display: inline;
+  }
+  body.printTicket {
+    overflow: visible !important;
+  }
+}
+.bookStatus {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #127056;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+.loginNote {
+  font-size: 13px;
+  line-height: 1.75;
+  color: #647770;
+  margin-top: 20px;
+}
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0 12px;
+}
+.sectionHead h2 {
+  font-size: 17px;
+}
+.startCard {
+  color: inherit;
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 22px;
+  transition:
+    box-shadow 0.18s,
+    border-color 0.18s;
+}
+.startCard:hover {
+  border-color: #86bda7;
+  box-shadow: 0 5px 18px #11584410;
+}
+.startCard h3 {
+  font-size: 16px;
+  margin: 0;
+}
+.startCard p {
+  font-size: 13px;
+  line-height: 1.75;
+  color: #63766e;
+  margin: 0;
+  flex: 1;
+}
+.startCard b {
+  font-size: 13px;
+  color: #127056;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.startGrid {
+  margin-bottom: 20px;
+}
+@media (max-width: 650px) {
+  .startGrid .startCard {
+    padding: 15px;
+    gap: 9px;
+  }
+  .startGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sectionHead {
+    margin: 12px 0 8px;
+  }
+}

@@ -1,0 +1,42 @@
+test_custom_preview_and_dedup (test_modules.Integration.test_custom_preview_and_dedup) ... ok
+test_model_isolation_and_memory (test_modules.Integration.test_model_isolation_and_memory) ... ok
+test_reject_private_and_plaintext (test_modules.Integration.test_reject_private_and_plaintext) ... ok
+test_role_and_redaction (test_modules.Integration.test_role_and_redaction) ... ok
+test_scenario_and_exports (test_modules.Integration.test_scenario_and_exports) ... ok
+test_weighted_public_reference (test_modules.Integration.test_weighted_public_reference) ... ok
+test_combined_grade_sale_and_returns (test_modules.PeanutBooks.test_combined_grade_sale_and_returns) ... ok
+test_deductions (test_modules.PeanutBooks.test_deductions) ... ok
+test_purchase_return_and_undo (test_modules.PeanutBooks.test_purchase_return_and_undo) ... ok
+test_residual_price_after_resupply (test_modules.PeanutBooks.test_residual_price_after_resupply) ... ok
+test_two_prices_on_one_vehicle (test_modules.PeanutBooks.test_two_prices_on_one_vehicle) ... ok
+test_weight_and_atomicity (test_modules.PeanutBooks.test_weight_and_atomicity) ... ok
+test_empty_creation_and_once_only (test_production.Production.test_empty_creation_and_once_only) ... ok
+test_login_limit_and_public_lock (test_production.Production.test_login_limit_and_public_lock) ... ok
+test_logout_invalidates_the_session (test_production.Production.test_logout_invalidates_the_session) ... ok
+test_no_old_book_or_incorrect_permissions (test_production.Production.test_no_old_book_or_incorrect_permissions) ... ok
+test_opening_stock_and_backup (test_production.Production.test_opening_stock_and_backup) ... ok
+test_35_experiments (test_system.Calculation.test_35_experiments) ... ok
+test_cent_ceiling (test_system.Calculation.test_cent_ceiling) ... ok
+test_independent_example (test_system.Calculation.test_independent_example) ... ok
+test_invalid_input (test_system.Calculation.test_invalid_input) ... ok
+test_market_basis_and_conflict (test_system.Calculation.test_market_basis_and_conflict) ... ok
+test_no_positive_contribution (test_system.Calculation.test_no_positive_contribution) ... ok
+test_account_revocation (test_system.Http.test_account_revocation) ... ok
+test_backup_and_export (test_system.Http.test_backup_and_export) ... ok
+test_market_input (test_system.Http.test_market_input) ... ok
+test_no_demo_data_in_business_book (test_system.Http.test_no_demo_data_in_business_book) ... ok
+test_quote_and_snapshot (test_system.Http.test_quote_and_snapshot) ... ok
+test_reference_cases (test_system.Http.test_reference_cases) ... ok
+test_session_roles_csrf (test_system.Http.test_session_roles_csrf) ... ok
+test_average_and_finance (test_system.Ledger.test_average_and_finance) ... ok
+test_concurrent_sale (test_system.Ledger.test_concurrent_sale) ... ok
+test_duplicate_oversell_backdate (test_system.Ledger.test_duplicate_oversell_backdate) ... ok
+test_failure_after_balance_update (test_system.Ledger.test_failure_after_balance_update) ... ok
+test_idle_product_can_return_after_reversal (test_system.Ledger.test_idle_product_can_return_after_reversal) ... ok
+test_reverse_requires_order_and_keeps_history (test_system.Ledger.test_reverse_requires_order_and_keeps_history) ... ok
+test_rounding_and_depletion (test_system.Ledger.test_rounding_and_depletion) ... ok
+
+----------------------------------------------------------------------
+Ran 37 tests in 33.082s
+
+OK

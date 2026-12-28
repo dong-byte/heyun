@@ -1,0 +1,11 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/.runtime/cpython-3.12.15-windows-x86_64-none/python.exe",
+  "files.exclude": {
+    "**/.work": true,
+    "**/.runtime": true,
+    "**/.venv": true,
+    "**/__pycache__": true,
+    "**/.ruff_cache": true
+  },
+  "search.exclude": { "**/.work": true, "**/.runtime": true, "**/.venv": true, "**/instance": true }
+}

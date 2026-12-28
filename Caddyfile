@@ -1,0 +1,11 @@
+{$HEHENG_DOMAIN} {
+    encode zstd gzip
+    request_body {
+        max_size 64KB
+    }
+    header {
+        -Server
+        Strict-Transport-Security "max-age=31536000"
+    }
+    reverse_proxy 127.0.0.1:5056
+}

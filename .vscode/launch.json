@@ -1,0 +1,14 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "禾衡 · 启动正式账套",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/run.py",
+      "args": ["--open"],
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}

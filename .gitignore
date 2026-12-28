@@ -1,0 +1,12 @@
+.venv/
+.runtime/
+.work/
+instance/
+__pycache__/
+*.pyc
+*.sqlite*
+*.log
+.env
+.env.*
+*.zip
+.ruff_cache/
