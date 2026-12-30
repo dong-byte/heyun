@@ -1,0 +1,273 @@
+#chainSelect {
+  width: 172px;
+}
+.cHead,
+.cRule,
+.cPath {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cHead small,
+.cFold small,
+.cGuide p,
+.cSteps span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.cHead .tabs {
+  margin: 0;
+}
+.cHead #cTabs {
+  margin-right: auto;
+  max-width: 100%;
+}
+.cPair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
+.cSide {
+  scroll-margin-top: 86px;
+  overflow-wrap: anywhere;
+}
+.cSide .gEmpty {
+  min-height: 210px;
+  border: 1px dashed #c8dbd0;
+  background: #f7faf8;
+  border-radius: 12px;
+}
+#cTrial h2,
+#cTrial [data-mode],
+#cTrial [data-ref]:not(.grid3 > div),
+#cTrial .hint,
+.cSide .hint,
+.cSide .actions,
+.cRule,
+.cGuide,
+.cFold > label,
+.cFold .grid3 {
+  margin: 0 0 16px;
+}
+#cTrial input[readonly] {
+  background: #f3f6f4;
+  color: #556e63;
+}
+.cFold {
+  border-top: 1px solid var(--border);
+  padding: 14px 0;
+}
+.cFold summary {
+  cursor: pointer;
+  color: #22523e;
+  font-weight: 600;
+}
+.cFold summary small {
+  margin-left: 6px;
+}
+.cFold[open] summary {
+  margin-bottom: 14px;
+}
+.cFold:last-of-type {
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.cGuide {
+  padding: 18px 0;
+}
+.cGuide p {
+  line-height: 1.7;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.cCheck,
+.cFarmLine {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(95px, 1.45fr) repeat(3, minmax(0, 1fr)) auto;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+.cCheck > *,
+.cFarmLine > * {
+  min-width: 0;
+}
+.cCheck > b {
+  align-self: center;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.cCheck .strict {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  height: 38px;
+}
+.cCheck input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--green);
+}
+.cFarmLine {
+  grid-template-columns: 1.6fr 0.7fr 1fr 1fr 0.7fr auto;
+}
+.cFarmLine strong {
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.cAnswer {
+  background: #edf7f0;
+  padding: 20px;
+  border-radius: 12px;
+  color: #146549;
+  margin-bottom: 14px;
+}
+.cAttention {
+  background: #fff6e8;
+  color: #945316;
+}
+.cAnswer .grid2 {
+  margin: 18px 0 6px;
+}
+.cAnswer strong {
+  display: block;
+  font-size: clamp(22px, 2vw, 30px);
+  line-height: 1.5;
+}
+.cAnswer .kv {
+  border-color: #1e45311c;
+}
+.cAnswer .gEnds span {
+  font-size: 12px;
+}
+.cSide .kv b {
+  text-align: right;
+}
+.cSide .tablewrap {
+  max-height: 450px;
+  overflow: auto;
+}
+.cPath {
+  margin-bottom: 18px;
+  gap: 16px 27px;
+}
+.cPath > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 500;
+}
+.cPath span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: #e3f3eb;
+  color: #137252;
+  border-radius: 50%;
+  font-weight: 600;
+}
+.cSteps {
+  margin-top: 15px;
+}
+.cSteps > div {
+  display: grid;
+  grid-template-columns: 106px 1fr;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+.cSteps span {
+  color: #486357;
+}
+[data-cpanel] > .card + .card:not(.cSide),
+.cSources > * + *,
+.cSide > .card {
+  margin-top: var(--gap);
+}
+@media (max-width: 1260px) {
+  .cPair .grid3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cCheck {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cCheck > b,
+  .cCheck > label:first-child {
+    grid-column: 1/-1;
+  }
+  .cCheck .strict {
+    grid-column: 1/-1;
+    height: auto;
+  }
+}
+@media (max-width: 1050px) {
+  .cPair {
+    grid-template-columns: 100%;
+  }
+  .cPair .grid3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cFarmLine {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .cPair .grid3,
+  .cFarmLine {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .cFarmLine {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .cHead small {
+    flex-basis: 100%;
+  }
+  .cHead .tabs {
+    flex-wrap: wrap;
+  }
+  .cHead .btn {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .cSide .grid2 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .cPath {
+    gap: 8px 16px;
+  }
+  .cAnswer {
+    padding: 13px;
+  }
+  #chainSelect {
+    width: 130px;
+  }
+  .cSteps > div {
+    grid-template-columns: 87px 1fr;
+  }
+}
+
+.cRefs {
+  border-radius: 10px;
+  background: #f6f9f7;
+  margin: 12px 0;
+  padding: 13px 16px;
+  font-size: 13px;
+}
+.cRefs > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.cRefs small {
+  color: #526d62;
+}
+.cRefs .hint {
+  margin: 10px 0 0 !important;
+}

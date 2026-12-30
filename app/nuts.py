@@ -1,9 +1,9 @@
-"""花生分批核算。单据与有符号的库存流水同事务入账，冲销保留原记录。"""
+"""粮油分批核算。单据与有符号的库存流水同事务入账，冲销保留原记录。"""
 
 import json
-from decimal import ROUND_CEILING
 from .common import D, day, fixed, key, money, now, number, rounded, text, today, token
 from .ledger import audit, one, rows
+from . import grains, portfolio
 
 KINDS = {
     "opening": "期初库存",
@@ -15,7 +15,19 @@ KINDS = {
     "loss": "报损",
     "fee": "经营费用",
 }
-ROLES = ["卖粮户", "收购商", "食品厂", "油厂", "其他"]
+ROLES = [
+    "卖粮户",
+    "收购商",
+    "食品厂",
+    "油厂",
+    "粮站",
+    "面粉厂",
+    "米厂",
+    "饲料厂",
+    "经销商",
+    "零售客户",
+    "其他",
+]
 
 
 def pairs(raw):
@@ -43,7 +55,7 @@ def person(db, uid, d):
         text(d.get("name"), "客户称呼", 40),
         role,
         text(d.get("phone"), "电话", 32, True),
-        text(d.get("place"), "打米地点", 80, True),
+        text(d.get("place"), "产地或加工地点", 80, True),
         text(d.get("plate"), "车牌", 24, True),
         json.dumps(pairs(d.get("extra", [])), ensure_ascii=False),
     )
@@ -58,7 +70,7 @@ def person(db, uid, d):
         pid = db.execute(
             "INSERT INTO nut_people(name,role,phone,place,plate,extra) VALUES(?,?,?,?,?,?)", args
         ).lastrowid
-    audit(db, uid, "花生客户维护", f"档案 #{pid}")
+    audit(db, uid, "粮油客户维护", f"档案 #{pid}")
     return pid
 
 
@@ -119,7 +131,8 @@ def weigh(d):
 def post_nut(db, uid, d):
     kind = text(d.get("kind"), "业务类型")
     if kind not in KINDS:
-        raise ValueError("花生业务类型无效")
+        raise ValueError("粮油业务类型无效")
+    commodity = grains.item(db, d.get("commodity", grains.LEGACY), kind == "fee")
     when = day(d.get("day"))
     opening = db.execute(
         "SELECT day FROM nut_docs WHERE kind='opening' AND reversed IS NULL LIMIT 1"
@@ -134,15 +147,39 @@ def post_nut(db, uid, d):
     pid = None
     name = ""
     info = {"extra": pairs(d.get("extra", []))}
+    if kind in ("buy", "opening"):
+        info["quality"] = grains.quality(db, commodity, d)
+        info["origin"] = text(d.get("origin"), "原产地", 60, True)
+        if d.get("fieldId"):
+            field = one(
+                db,
+                "SELECT id,title,variety,json_extract(payload,'$.origin') origin,json_extract(payload,'$.harvest') harvest FROM chain_records WHERE id=? AND kind='field' AND commodity=?",
+                (key(d["fieldId"]), commodity),
+                "生产档案与主品类不一致",
+            )
+            if (
+                when < field["harvest"]
+                or field["variety"] != d.get("variety")
+                or field["origin"] != info["origin"]
+            ):
+                raise ValueError("请核对档案品种、产地和采收日")
+            info.update(fieldId=field["id"], fieldTitle=field["title"])
+        info["lotCode"] = text(d.get("lotCode"), "供应批号", 60, True)
+        info["expiry"] = text(d.get("expiry"), "到期日", 10, True)
+        if info["expiry"]:
+            from datetime import date
+
+            if date.fromisoformat(info["expiry"]).isoformat() != info["expiry"] or info["expiry"] < when:
+                raise ValueError("到期日不能早于入账日")
+    if kind == "fee":
+        info["commodity"] = commodity
     if kind in ("buy", "sell"):
         pid = (
-            person(db, uid, d["newPerson"])
-            if isinstance(d.get("newPerson"), dict)
-            else key(d.get("person"))
+            person(db, uid, d["newPerson"]) if isinstance(d.get("newPerson"), dict) else key(d.get("person"))
         )
         customer = one(db, "SELECT * FROM nut_people WHERE id=?", (pid,))
         name = customer["name"]
-        info["place"] = text(d.get("place", customer["place"]), "打米地点", 80, True)
+        info["place"] = text(d.get("place", customer["place"]), "产地或加工地点", 80, True)
     if kind in ("back", "reject"):
         ref = key(d.get("ref"))
         source = one(
@@ -167,14 +204,23 @@ def post_nut(db, uid, d):
             (did, lot, q, c, str(p), a, ref),
         )
 
+    source_varieties = set()
+
     def new_lot(v, raw):
+        variety = text(v.get("variety"), "品种", 32, True)
+        if kind == "sort":
+            variety = (next(iter(source_varieties)) if len(source_varieties) == 1 else "混合批次") or variety
+        elif kind == "buy" and not variety and (v.get("commodity") or commodity) == commodity:
+            variety = text(d.get("variety"), "品种", 32, True)
         return db.execute(
-            "INSERT INTO nut_lots(doc,grade,destination,raw) VALUES(?,?,?,?)",
+            "INSERT INTO nut_lots(doc,grade,destination,raw,commodity,variety) VALUES(?,?,?,?,?,?)",
             (
                 did,
                 text(v.get("grade"), "品种或等级", 48),
                 text(v.get("destination"), "目标用途", 36, True),
                 int(raw),
+                grains.item(db, v.get("commodity") or commodity, output=kind == "sort"),
+                variety,
             ),
         ).lastrowid
 
@@ -205,9 +251,7 @@ def post_nut(db, uid, d):
             raise ValueError("请确认库存类型，费用应已包含在期初结存成本中")
         if opening and opening["day"] != when:
             raise ValueError(f"期初库存须使用同一个盘点日 {opening['day']}")
-        if db.execute(
-            "SELECT 1 FROM nut_docs WHERE day<? AND reversed IS NULL LIMIT 1", (when,)
-        ).fetchone():
+        if db.execute("SELECT 1 FROM nut_docs WHERE day<? AND reversed IS NULL LIMIT 1", (when,)).fetchone():
             raise ValueError("期初盘点日不能晚于已有业务，请核对日期")
         ref = text(d.get("reference"), "原批号或盘点单行号", 60)
         if db.execute(
@@ -222,38 +266,72 @@ def post_nut(db, uid, d):
             money(d.get("totalCost"), "期初结存成本", "0.01"),
         )
     elif kind == "buy":
-        info.update(weigh(d))
-        extras = d.get("splits", [])
-        parts = (
-            [(x, qty(x.get("weight")), price(x.get("unitPrice"))) for x in group(extras)]
-            if extras != []
-            else []
-        )
-        rest = info["net"] - sum(q for _, q, _ in parts)
-        if rest <= 0:
-            raise ValueError("另计价部分须小于本车净重，请为主品种留出重量")
-        left = info["net"]
-        residual_fee = fee
-        outlay = fee
-        expense = 0
-        for item, q, p in [(d, rest, price(d.get("price"))), *parts]:
-            a = amount(q, p)
-            assigned = part(residual_fee, q, left)
-            line(new_lot(item, True), q, a + assigned, p, a)
-            residual_fee -= assigned
-            left -= q
-            outlay += a
+        if d.get("packed"):
+            units = int(number(d.get("count"), "实收件数", 0, 1, 1000000))
+            per = qty(d.get("netEach"))
+            if units * per > 1000000000 or d.get("splits"):
+                raise ValueError("整件进货请按品类分单登记且重量不超过一百万斤")
+            each = money(d.get("eachPrice"), "每件进价", "0.01")
+            cost = each * units
+            if cost > 9000000000000000:
+                raise ValueError("货款过大")
+            info.update(count=units, netEach=per, eachPrice=each, net=units * per)
+            line(new_lot(d, False), units * per, cost + fee, fixed(D(each) * 10 / per, 4), cost)
+            outlay = cost + fee
+            expense = 0
+        else:
+            info.update(weigh(d))
+            extras = d.get("splits", [])
+            parts = (
+                [(x, qty(x.get("weight")), price(x.get("unitPrice"))) for x in group(extras)]
+                if extras != []
+                else []
+            )
+            rest = info["net"] - sum(q for _, q, _ in parts)
+            if rest <= 0:
+                raise ValueError("另计价部分须小于本车净重，请为主品种留出重量")
+            left = info["net"]
+            residual_fee = fee
+            outlay = fee
+            expense = 0
+            for item, q, p in [(d, rest, price(d.get("price"))), *parts]:
+                a = amount(q, p)
+                assigned = part(residual_fee, q, left)
+                line(new_lot(item, True), q, a + assigned, p, a)
+                residual_fee -= assigned
+                left -= q
+                outlay += a
     elif kind in ("sort", "sell", "loss"):
         inputs = group(d.get("inputs"))
         weight = cost = 0
+        sources = set()
         for x in inputs:
-            lot, q = key(x.get("lot")), qty(x.get("qty"))
+            lot = key(x.get("lot"))
+            source_lot = one(db, "SELECT commodity,variety FROM nut_lots WHERE id=?", (lot,))
+            sources.add(source_lot["commodity"])
+            source_varieties.add(source_lot["variety"])
+            if kind == "sell" and x.get("count") not in ("", None):
+                count = int(number(x["count"], "出货件数", 0, 1, 1000000))
+                per = qty(x.get("netEach"))
+                q = count * per
+                each = money(x.get("eachPrice"), "每件售价", "0.01")
+            else:
+                q = qty(x.get("qty"))
             c = take(lot, q)
             weight += q
             cost += c
             if kind == "sell":
-                p = price(x.get("price"))
-                a = amount(q, p)
+                if x.get("count") not in ("", None):
+                    p = fixed(D(each) * 10 / per, 4)
+                    a = each * count
+                    if a > 9000000000000000:
+                        raise ValueError("货款过大")
+                    info.setdefault("packages", []).append(
+                        dict(lot=lot, count=count, netEach=per, eachPrice=each)
+                    )
+                else:
+                    p = price(x.get("price"))
+                    a = amount(q, p)
                 line(lot, -q, -c, p, a)
                 revenue += a
             else:
@@ -264,6 +342,12 @@ def post_nut(db, uid, d):
             expense += cost
         else:
             outputs = group(d.get("outputs"))
+            if len(sources) > 1 and not all(x.get("commodity") for x in outputs):
+                raise ValueError("跨品类加工请明确指定每项产出品类")
+            if len(sources) == 1:
+                commodity = next(iter(sources))
+            info["process"] = text(d.get("process"), "加工工序", 30, True) or "分级"
+            info["inputQty"] = weight
             info["method"] = "value" if d.get("method") == "value" else "weight"
             splits = []
             for v in outputs:
@@ -311,7 +395,10 @@ def post_nut(db, uid, d):
         "UPDATE nut_docs SET data=?,revenue=?,cogs=?,expense=?,outlay=? WHERE id=?",
         (json.dumps(info, ensure_ascii=False), revenue, cogs, expense, outlay, did),
     )
-    audit(db, uid, "花生" + KINDS[kind], f"HS{did:06d}")
+    portfolio.record(
+        db, did, kind, commodity, info, dict(revenue=revenue, cogs=cogs, expense=expense, outlay=outlay)
+    )
+    audit(db, uid, "粮油" + KINDS[kind], f"HS{did:06d}")
     return did
 
 
@@ -324,14 +411,27 @@ def undo(db, uid, d):
         (did, did),
     ).fetchone():
         raise ValueError("涉及的批次已有后续业务，请先倒序冲销")
-    db.execute(
-        "UPDATE nut_docs SET reversed=?,reason=?,reverser=? WHERE id=?", (now(), reason, uid, did)
-    )
-    audit(db, uid, "花生冲销", f"HS{did:06d} {reason}")
+    db.execute("UPDATE nut_docs SET reversed=?,reason=?,reverser=? WHERE id=?", (now(), reason, uid, did))
+    audit(db, uid, "粮油冲销", f"HS{did:06d} {reason}")
 
 
-def financial(db, start="2000-01-01", end=None):
+def financial(db, start="2000-01-01", end=None, commodity=""):
     end = end or today()
+    if commodity:
+        t = one(
+            db,
+            """SELECT coalesce(sum(qty),0) qty,coalesce(sum(cost),0) cost,coalesce(sum(s.revenue),0) revenue,coalesce(sum(s.cogs),0) cogs,coalesce(sum(s.expense),0) expense,coalesce(sum(s.outlay),0) outlay FROM grain_slices s JOIN nut_docs d ON s.doc=d.id WHERE d.reversed IS NULL AND d.day<=? AND s.commodity=?""",
+            (end, commodity),
+        )
+        if start != "2000-01-01":
+            t.update(
+                one(
+                    db,
+                    """SELECT coalesce(sum(s.revenue),0) revenue,coalesce(sum(s.cogs),0) cogs,coalesce(sum(s.expense),0) expense,coalesce(sum(s.outlay),0) outlay FROM grain_slices s JOIN nut_docs d ON s.doc=d.id WHERE d.reversed IS NULL AND d.day BETWEEN ? AND ? AND s.commodity=?""",
+                    (start, end, commodity),
+                )
+            )
+        return dict(**t, profit=t["revenue"] - t["cogs"] - t["expense"])
     t = one(
         db,
         """SELECT COALESCE(sum(revenue),0) revenue, COALESCE(sum(cogs),0) cogs, COALESCE(sum(expense),0) expense, COALESCE(sum(outlay),0) outlay FROM nut_docs WHERE reversed IS NULL AND day BETWEEN ? AND ?""",
@@ -347,60 +447,9 @@ def financial(db, start="2000-01-01", end=None):
 
 
 def scenario(db, d):
-    t = financial(db)
-    lots = rows(db, "SELECT * FROM nut_stock WHERE qty>0")
-    if not lots:
-        raise ValueError("没有在库批次")
-    if "profit" in d and d["profit"] != t["profit"]:
-        raise ValueError("已实现利润有变化，请刷新后重新试算")
-    plans = d.get("plans")
-    if not isinstance(plans, dict) or {str(x["id"]) for x in lots} != set(plans):
-        raise ValueError("库存批次发生变化，请刷新重试")
-    extra = money(d.get("future", 0), "预计后续费用")
-    target = money(d.get("target", 0), "目标累计利润")
-    saleable = D(0)
-    projected = 0
-    result = []
-    for x in lots:
-        p = plans[str(x["id"])]
-        if not isinstance(p, dict) or p.get("qty") != x["qty"] or p.get("cost") != x["cost"]:
-            raise ValueError("库存已变化，请刷新后重新试算")
-        loss = number(p.get("loss", 0), "预计损耗率", 2, 0, 100)
-        q = D(x["qty"]) / 1000 * (1 - loss / 100)
-        unit = number(p.get("price", 0), "试售价", 4, 0, 10000)
-        rev = rounded(q * unit * 100)
-        saleable += q
-        projected += rev
-        result.append(
-            dict(
-                lot=x["id"], grade=x["grade"], available=fixed(q, 8), revenue=rev, margin=rev - x["cost"]
-            )
-        )
-    need = t["cost"] + extra - t["profit"]
+    from .residual import evaluate
 
-    def threshold(n):
-        return fixed(D(max(n, 0)) / 100 / saleable, 4, ROUND_CEILING) if saleable else None
-
-    for item in result:
-        # 其他批次按各自的试售价成交，单独反推本批须承担的剩余收入。
-        rest = projected - item["revenue"]
-        q = D(item["available"])
-        item["floor"] = fixed(D(max(0, need - rest)) / 100 / q, 4, ROUND_CEILING) if q else None
-        item["target"] = (
-            fixed(D(max(0, need + target - rest)) / 100 / q, 4, ROUND_CEILING) if q else None
-        )
-    return dict(
-        **t,
-        available=fixed(saleable, 8),
-        projected=projected,
-        expected=projected - need,
-        need=max(0, need),
-        base=threshold(need),
-        goal=threshold(need + target),
-        increment=threshold(t["cost"] + extra),
-        gap=max(0, need + target - projected),
-        lots=result,
-    )
+    return evaluate(db, d)
 
 
 def nut_state(db, viewer=False):
@@ -412,16 +461,20 @@ def nut_state(db, viewer=False):
     for d in docs:
         d.pop("token")
         d["data"] = json.loads(d["data"])
-        d.update(lines=[], profit=d["revenue"] - d["cogs"] - d["expense"])
+        d.update(lines=[], slices=[], profit=d["revenue"] - d["cogs"] - d["expense"])
         if viewer:
             d.update(plate="", note="", reason="")
             d["data"].update(extra={}, place="")
         index[d["id"]] = d
+    for r in rows(db, "SELECT * FROM grain_slices ORDER BY doc,commodity"):
+        r["fees"] = json.loads(r["fees"])
+        index[r["doc"]]["slices"].append(r)
     by_id = {}
     for x in rows(
         db,
-        """SELECT x.*,l.grade,l.destination FROM nut_lines x JOIN nut_lots l ON x.lot=l.id ORDER BY x.id""",
+        """SELECT x.*,l.grade,l.variety,l.destination,l.commodity FROM nut_lines x JOIN nut_lots l ON x.lot=l.id ORDER BY x.id""",
     ):
+        x["spec"], x["grade"] = x["grade"], spec_name(x)
         doc = index[x["doc"]]
         doc["lines"].append(x)
         by_id[x["id"]] = x
@@ -432,8 +485,13 @@ def nut_state(db, viewer=False):
     for s in stock:
         if viewer:
             s["plate"] = ""
+        s["spec"], s["grade"] = s["grade"], spec_name(s)
         s["unit"] = fixed(D(s["cost"]) * 10 / s["qty"], 4)
     people = rows(db, "SELECT * FROM nut_people ORDER BY id DESC") if not viewer else []
     for p in people:
         p["extra"] = json.loads(p["extra"])
     return dict(docs=docs, stock=stock, people=people, totals=financial(db), kinds=KINDS, roles=ROLES)
+
+
+def spec_name(row):
+    return (row["variety"] + " · " if row["variety"] else "") + row["grade"]

@@ -92,7 +92,7 @@ def _public_socket(address, timeout, *args):
     raise OSError
 
 
-def fetch(url, payload=None, headers=None, *, timeout=15, local=False, post=False):
+def fetch(url, payload=None, headers=None, *, timeout=15, local=False, post=False, plain=False):
     u = urlsplit(url)
     if local and url == OLLAMA:
         conn = http.client.HTTPConnection("127.0.0.1", 11434, timeout=timeout)
@@ -112,7 +112,7 @@ def fetch(url, payload=None, headers=None, *, timeout=15, local=False, post=Fals
             {
                 "User-Agent": "Heheng/2.0 academic client",
                 "Content-Type": "application/json",
-                "Accept": "application/json",
+                "Accept": "text/plain" if plain else "application/json",
                 **(headers or {}),
             },
         )
@@ -129,7 +129,7 @@ def fetch(url, payload=None, headers=None, *, timeout=15, local=False, post=Fals
         raw = r.read(3_000_001)
         if len(raw) > 3_000_000:
             raise ValueError("响应超过 3 MB，请缩小查询范围")
-        return json.loads(raw.decode("utf-8-sig"))
+        return raw.decode("utf-8-sig") if plain else json.loads(raw.decode("utf-8-sig"))
     except (UnicodeError, json.JSONDecodeError, RecursionError):
         raise ValueError("接口未返回有效 JSON，请核对路径和格式") from None
     except (OSError, http.client.HTTPException):
@@ -155,7 +155,7 @@ def configure(kind, d):
         if provider == "custom" and not url.rstrip("/").endswith("/chat/completions"):
             url = url.rstrip("/") + "/chat/completions"
         config = dict(provider=provider, url=url, model=model)
-    elif kind == "feed":
+    elif kind in ("feed", "futures"):
         auth = d.get("auth")
         if auth not in ["none", "bearer", "key"] or d.get("method") not in ["GET", "POST"]:
             raise ValueError("请核对鉴权与请求方式")
@@ -164,17 +164,14 @@ def configure(kind, d):
         elif not secret:
             raise ValueError("请填写行情接口密钥")
         name = text(d.get("name"), "市场来源", 50)
-        if name == "郑州万邦":
+        if name in ("郑州万邦", "郑商所每日行情") or name.startswith("核录 · "):
             raise ValueError("请使用独立的来源名称")
         path = text(d.get("path"), "列表路径", 100, True)
         fields = text(d.get("fields"), "字段名", 260).split(",")
         fields = [v.strip() for v in fields]
-        if (
-            len(fields) != 9
-            or len(set(fields)) != 9
-            or not all(re.fullmatch(r"[\w-]+", v) for v in fields)
-        ):
-            raise ValueError("请填写九个不同的字段名，以英文逗号分隔")
+        n = 8 if kind == "futures" else 9
+        if len(fields) != n or len(set(fields)) != n or not all(re.fullmatch(r"[\w-]+", v) for v in fields):
+            raise ValueError(f"请填写 {n} 个不同的字段名，以英文逗号分隔")
         config = dict(
             name=name,
             url=endpoint(d.get("url")),

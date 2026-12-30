@@ -1,0 +1,379 @@
+.czAccess,
+.czTop,
+.czFilters,
+.czFilters > div,
+.czTile > span,
+#czQuery,
+#czDates,
+.czDays,
+.czPending {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.czAccess,
+.czTop,
+.czTile > span {
+  justify-content: space-between;
+}
+.czAccess {
+  background: #f0f8f3;
+  padding: 14px 16px;
+  border-radius: 11px;
+  color: #116649;
+  margin-bottom: 20px;
+}
+.czAccess .badge {
+  margin-left: 8px;
+}
+.czAccess p {
+  font-size: 13px;
+  margin-top: 5px;
+  color: #476858;
+}
+#czQuery {
+  padding: 16px 20px;
+  gap: 16px;
+}
+#czQuery .bdSwitch {
+  margin: 0;
+}
+#czQuery label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  max-width: 100%;
+}
+#czQuery label > span {
+  margin: 0;
+  white-space: nowrap;
+}
+#czQuery input {
+  width: 144px;
+  padding: 6px 8px;
+  font-size: 13px;
+  min-width: 0;
+}
+#czDates {
+  max-width: 100%;
+}
+#czDates small {
+  color: #65796e;
+}
+#czGo {
+  margin-left: auto;
+}
+.czPending {
+  justify-content: center;
+  color: #557469;
+  padding: 60px 16px;
+}
+.czTop {
+  margin-bottom: 13px;
+}
+.czTop > div {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.czTop h2 {
+  font-size: 19px;
+  gap: 12px;
+}
+.czTop > div > span:not(.badge),
+#czCount,
+.czTile div {
+  font-size: 13px;
+  color: #658075;
+}
+.czTiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gap);
+  margin-top: 14px;
+}
+.czTile.card {
+  text-align: left;
+  padding: 18px 20px;
+  border: 1px solid #d8e8df;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(132deg, #f8fffa 0%, #fff 58%);
+}
+.czTile.card:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 65%;
+  height: 100%;
+  pointer-events: none;
+  background: repeating-radial-gradient(
+    ellipse 145% 170% at bottom 120% right -60%,
+    transparent 0 10px,
+    #9bcead21 11px 12px
+  );
+  mask-image: linear-gradient(125deg, transparent 33%, #000);
+}
+.czTile.card:hover,
+.czTile.card[aria-pressed='true'] {
+  border-color: #35966d;
+  box-shadow: 0 3px 9px #17795317;
+  background: #f1faf4;
+}
+.czTile > span {
+  position: relative;
+  gap: 5px;
+}
+.czTile svg {
+  margin-left: auto;
+  color: #43876c;
+}
+.czTile small {
+  color: #627e70;
+  margin-left: 3px;
+  font-size: 12px;
+}
+.czTile strong {
+  font-size: clamp(21px, 1.86vw, 30px);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.7;
+}
+.czTile > span + span {
+  margin: 4px 0;
+}
+.czTile div {
+  font-size: 12px;
+}
+.czRise,
+.czFall,
+.czFlat {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.czRise {
+  color: #bf4b3b;
+}
+.czFall {
+  color: #07815d;
+}
+.czFlat {
+  color: #748278;
+}
+#czReport > .hint,
+.czData > .hint,
+.czInspect .hint {
+  font-size: 12px;
+  margin: 10px 0 0;
+  line-height: 1.75;
+}
+.czData {
+  margin-top: var(--gap);
+}
+.czFilters {
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.czFilters > div:first-child {
+  margin-right: auto;
+}
+.czFilters select {
+  width: auto;
+  font-size: 13px;
+  max-width: 100%;
+  height: 38px;
+}
+#czRows th:nth-child(n + 4),
+#czRows td:nth-child(n + 4) {
+  text-align: right;
+}
+#czRows td {
+  padding: 9px 12px;
+}
+#czRows tr:hover {
+  background: #f7fbf8;
+}
+#czRows .btn.text {
+  font-weight: 600;
+}
+.czInspect h3 {
+  margin-top: 18px;
+}
+.czInspect .grid2 {
+  column-gap: 30px;
+}
+.czConfirm > p {
+  margin: 14px 0;
+  color: #537360;
+}
+@container bd (max-width:720px) {
+  #bdContext .czShortcut {
+    display: none;
+  }
+}
+@media (max-width: 1120px) {
+  .czTile.card {
+    padding: 14px;
+  }
+  .czTiles {
+    gap: 12px;
+  }
+  .czTile > span + span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 1020px) {
+  .czTiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .czFilters > div:first-child {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 690px) {
+  .czTile.card {
+    padding: 12px;
+  }
+  .czTiles {
+    gap: 9px;
+  }
+  .czTile > span + span {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .czTile strong {
+    font-size: 21px;
+  }
+  .czTile div {
+    font-size: 11px;
+  }
+  .czTile svg {
+    display: none;
+  }
+  .czTile small {
+    font-size: 11px;
+  }
+  .czTop {
+    gap: 3px;
+  }
+  .czTop > div {
+    gap: 4px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .czFilters select {
+    flex: 1 1 110px;
+    width: 115px;
+    padding: 6px;
+  }
+  .czFilters #czApply,
+  .czFilters .btn {
+    width: 100%;
+  }
+  .czFilters .btn {
+    flex: 1;
+  }
+  #czQuery {
+    padding: 14px;
+    gap: 10px;
+  }
+  #czQuery .bdSwitch {
+    width: 100%;
+  }
+  #czQuery .bdSwitch > button {
+    flex: 1;
+    padding: 0 6px;
+  }
+  #czDates,
+  #czDates label,
+  #czGo,
+  .czDays {
+    width: 100%;
+  }
+  #czQuery .inputbox {
+    margin-left: auto;
+  }
+  #czQuery .hint {
+    font-size: 12px;
+  }
+  .czDays {
+    gap: 9px;
+  }
+  .czInspect .grid2 {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+.czInspect .kv .czRise {
+  color: #bf4b3b;
+}
+.czInspect .kv .czFall {
+  color: #07815d;
+}
+@media (max-width: 650px) {
+  #czRows table,
+  #czRows tbody {
+    display: block;
+    width: 100%;
+  }
+  #czRows thead {
+    display: none;
+  }
+  #czRows tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding: 9px 0;
+    row-gap: 4px;
+  }
+  #czRows tbody td {
+    font-size: 12px;
+    border: none;
+    padding: 2px;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #czRows tbody td:nth-child(3n + 2) {
+    text-align: center;
+  }
+  #czRows tbody td:nth-child(3n) {
+    text-align: right;
+  }
+  #czRows tbody td:first-child {
+    white-space: nowrap;
+    font-size: 11px;
+    color: #687b71;
+  }
+  #czRows td:nth-child(4):before {
+    content: '今结算';
+  }
+  #czRows td:nth-child(5):before {
+    content: '结算涨跌幅';
+  }
+  #czRows td:nth-child(6):before {
+    content: '收盘';
+  }
+  #czRows td:nth-child(7):before {
+    content: '昨结算';
+  }
+  #czRows td:nth-child(8):before {
+    content: '成交量';
+  }
+  #czRows td:nth-child(9):before {
+    content: '持仓量';
+  }
+  #czRows td:before {
+    display: block;
+    font-size: 11px;
+    color: #698171;
+    margin-bottom: 2px;
+  }
+}

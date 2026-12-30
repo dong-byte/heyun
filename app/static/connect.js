@@ -6,6 +6,68 @@ let feedState,
   chatHistory = [],
   askData = null,
   pendingChat = false;
+let quoteFocus, pendingQuotes;
+const quoteGroup = (x) =>
+  JSON.stringify(
+    [Number(x.product), x.name, x.origin, x.spec, x.basis, x.source].map((v) => String(v).trim()),
+  );
+function focusQuotes(rows) {
+  const key = quoteGroup(rows[0]);
+  quoteFocus = { key, days: new Set(rows.filter((x) => quoteGroup(x) === key).map((x) => x.day)) };
+  feedTab = 'archive';
+  if (location.hash.startsWith('#market/')) history.replaceState(null, '', '#market/archive');
+}
+function drawQuoteStudy(el, rows, onSelect) {
+  const cached = Boolean(onSelect);
+  if (!rows.length) {
+    el.innerHTML = '';
+    return;
+  }
+  const groups = new Map();
+  for (const row of rows) {
+    const key = quoteGroup(row);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  const keys = [...groups.keys()];
+  const selected =
+    !cached && groups.has(quoteFocus?.key)
+      ? quoteFocus.key
+      : keys.find((k) => groups.get(k).length > 1) || keys[0];
+  const opts = keys
+    .map((key) => {
+      const group = groups.get(key),
+        r = group[0];
+      return opt(key, `${label(r)} · ${r.basis} · ${r.source}（${group.length} 条）`, selected);
+    })
+    .join('');
+  el.innerHTML = `<div class="studySelect"><span>分析对象</span><select aria-label="选择同规格报价">${opts}</select></div><div class="priceStudy"></div>`;
+  const selector = $('select', el);
+  function draw() {
+    const group = groups.get(selector.value);
+    const history = [...group].sort((a, b) => a.day.localeCompare(b.day));
+    if (onSelect) onSelect(history.at(-1));
+    const focusDays = !cached && selector.value === quoteFocus?.key ? quoteFocus.days : null;
+    mountPriceStudy($('.priceStudy', el), {
+      id: cached ? 'refTrend' : 'quoteTrend',
+      title: history[0].name + ' · 批发报价走势',
+      history,
+      unit: `元/${history[0].basis}公斤`,
+      fields: { avg: '均价' },
+      extras: [
+        ['low', '低价', '#5985c2'],
+        ['high', '高价', '#d1882d'],
+      ],
+      focusDays,
+    });
+  }
+  selector.onchange = () => {
+    if (!cached) quoteFocus = { key: selector.value };
+    draw();
+  };
+  draw();
+}
+
 const sourceTabs = {
   archive: '报价档案',
   peanut: '花生米',
@@ -51,7 +113,7 @@ function drawFeed() {
   if (feedTab === 'archive') {
     el.innerHTML = panel(
       '同规格批发报价',
-      `<div class="filters"><select id="feedProduct" aria-label="商品">${opt('', '全部品种') + productOpts('', true)}</select><input aria-label="搜索来源" placeholder="搜索来源、产地或规格" id="feedQ"></div><div id="feedList"></div><p class="hint">万邦报价按毛重公布，试算时需核对包装比例。报价档案仅展示已确认采集或手工录入的记录。</p>`,
+      `<div class="filters"><select id="feedProduct" aria-label="商品">${opt('', '全部品种') + productOpts('', true)}</select><input aria-label="搜索来源" placeholder="搜索来源、产地或规格" id="feedQ"></div><div id="quoteStudy"></div><div id="feedList"></div><p class="hint">万邦报价按毛重公布，试算时需核对包装比例。报价档案仅展示已确认采集或手工录入的记录。</p>`,
       badge(`${S.quotes.length} 条记录`),
       'data',
     );
@@ -61,6 +123,7 @@ function drawFeed() {
           (!$('#feedProduct').value || +$('#feedProduct').value === x.product) &&
           [x.source, x.origin, x.spec, x.name].join(' ').includes($('#feedQ').value),
       );
+      drawQuoteStudy($('#quoteStudy'), qs);
       bindPages(
         qs,
         ['品名', '产地 / 规格', '日期', '低 / 均 / 高 (元/kg)', '口径', '来源', '操作'],
@@ -130,10 +193,10 @@ function drawFeed() {
     return;
   }
   if (peanut) {
-    const v = items.slice().sort((a, b) => a.day.localeCompare(b.day)),
-      last = v.at(-1);
+    const v = items.slice().sort((a, b) => a.day.localeCompare(b.day));
+    let last;
     list.innerHTML =
-      `<div class="peanutRef"><div><p>${last.day}　${esc(last.origin + ' · ' + last.spec)}</p><h2>${yuan(last.avg)} 元 / 毛重公斤</h2><p>每毛重斤 ${fmt(last.avg / 200, 3)} 元</p></div>${num('每袋含包装总重', 'bag', '', '斤', '.001', '.001') + num('每袋包装扣重', 'tare', '', '斤', '.001')}<div><p>折算均价 · 元 / 净斤</p><h2 id="netRef"></h2>${link('nutProfit', '余货保本 ›', '', 'text')}</div></div><div class="chartlegend">${dot('#128761', '低价') + dot('#658eca', '均价') + dot('#edaa40', '高价')}<span class="hint">元 / 毛重公斤</span></div>${v.length > 1 ? '<div id="refTrend" class="chart"></div>' : ''}` +
+      `<div class="peanutRef"><div id="peanutLatest"></div>${num('每袋含包装总重', 'bag', '', '斤', '.001', '.001') + num('每袋包装扣重', 'tare', '', '斤', '.001')}<div><p>折算均价 · 元 / 净斤</p><h2 id="netRef"></h2>${link('nutProfit', '余货保本 ›', '', 'text')}</div></div><div id="peanutStudy"></div>` +
       table(
         ['日期', '产地', '规格', '低价', '均价', '高价', '来源编号'],
         v
@@ -162,20 +225,12 @@ function drawFeed() {
             : '请核对袋重';
     };
     $('.peanutRef').oninput = change;
-    change();
-    if (v.length > 1)
-      lineChart(
-        $('#refTrend'),
-        v.map((x) => x.day.slice(5)),
-        ['low', 'avg', 'high'].map((k, i) => ({
-          title: ['低价', '均价', '高价'][i],
-          color: ['#128761', '#658eca', '#edaa40'][i],
-          values: v.map((x) => x[k] / 100),
-        })),
-        '元',
-        false,
-        true,
-      );
+    drawQuoteStudy($('#peanutStudy'), v, (row) => {
+      last = row;
+      $('#peanutLatest').innerHTML =
+        `<p>${last.day}　${esc(last.origin + ' · ' + last.spec)}</p><h2>${yuan(last.avg)} 元 / 毛重公斤</h2><p>每毛重斤 ${fmt(last.avg / 200, 3)} 元</p>`;
+      change();
+    });
   } else {
     list.innerHTML = `<div class="filters"><input id="refQ" placeholder="筛选名称或省份" aria-label="筛选名称或省份"></div><div id="refTable"></div>`;
     const filter = () =>
@@ -237,6 +292,7 @@ actions.fetchQuotes = async (kind) => {
       const r = await api('feeds/query', d);
       if (!form.isConnected) return;
       const n = r.matches.filter((x) => !x.exists).length;
+      pendingQuotes = { code: r.code, rows: r.matches.filter((x) => !x.exists) };
       modal(
         '核对报价 · 暂未写入',
         box(
@@ -275,7 +331,8 @@ actions.saveFeed = async (code, b) => {
   makeBusy(b, true);
   try {
     const r = await api('feeds/apply', { code });
-    feedTab = 'archive';
+    if (pendingQuotes?.code === code && pendingQuotes.rows.length) focusQuotes(pendingQuotes.rows);
+    pendingQuotes = null;
     await done(`新增 ${r.inserted} 条，跳过 ${r.duplicate} 条重复，冲突 ${r.conflict} 组`);
   } finally {
     makeBusy(b, false);
@@ -291,7 +348,7 @@ const secretInput = () =>
   );
 const connFooter = (kind, c) =>
   `<div class="formerror" role="alert"></div><div class="actions">${c ? button('disconnect', '清除连接', 'trash-2', '', kind) : ''}<button class="btn primary" type="submit">${icon('save', 16)}保存到本次登录</button></div>`;
-pages.connections = async () => {
+pages.connections = async (id) => {
   lastConfig = await api('connections');
   const { model: m, feed: f, presets } = lastConfig;
   content(
@@ -326,6 +383,9 @@ pages.connections = async () => {
    badge(f ? '本次已配置' : '未配置', f ? 'green' : 'muted'),
  )}</div>`,
   );
+  $('#main').insertAdjacentHTML('beforeend', futuresSettings(lastConfig.futures));
+  const future = $('#futureForm');
+  if (id === 'futures') future.closest('.card').scrollIntoView({ block: 'center' });
   const model = $('#modelForm'),
     feed = $('#feedForm');
   const toggle = (form, off) => {
@@ -346,9 +406,12 @@ pages.connections = async () => {
   providerChange(true);
   feed.elements.auth.onchange = () => toggle(feed, feed.elements.auth.value === 'none');
   feed.elements.auth.onchange();
+  future.elements.auth.onchange = () => toggle(future, future.elements.auth.value === 'none');
+  future.elements.auth.onchange();
   for (const [kind, form] of [
     ['model', model],
     ['feed', feed],
+    ['futures', future],
   ])
     form.onsubmit = async (e) => {
       e.preventDefault();
@@ -358,7 +421,7 @@ pages.connections = async () => {
         await api('connections/' + kind, formData(form));
         form.elements.secret.value = '';
         if (kind === 'model') chatHistory = [];
-        await pages.connections();
+        await pages.connections(kind);
         toast('已保存，可测试连接');
       } catch (err) {
         $('.formerror', form).textContent = err.message;
@@ -370,7 +433,7 @@ pages.connections = async () => {
 actions.disconnect = async (kind) => {
   await api('connections/' + kind, { clear: true });
   if (kind === 'model') chatHistory = [];
-  await pages.connections();
+  await pages.connections(kind);
   toast('连接已清除');
 };
 actions.testFeed = async () => {
@@ -393,19 +456,20 @@ actions.askTrial = () => {
 };
 const chatScopes = {
   none: '不附加数据',
-  nuts: '花生利润与余货',
+  nuts: '粮油利润与余货',
   stock: '通用库存预警',
   report: '近七天通用经营',
   market: '最近批发报价',
   pricing: '当前定价试算',
 };
 const chatExamples = [
-  ['nuts', '花生余货卖到多少能保本？'],
+  ['nuts', '粮油余货卖到多少能保本？'],
   ['none', '收购时怎样扣皮？'],
   ['none', '分级成本怎么分摊？'],
   ['stock', '有哪些低库存预警？'],
   ['report', '近七天的利润是多少？'],
 ];
+// 首页、定价页和经营助手共用本次页面会话的对话，模型密钥始终留在服务端。
 function drawChat() {
   const el = $('#messages');
   if (!el) return;
@@ -413,10 +477,32 @@ function drawChat() {
     chatHistory
       .map(
         (x) =>
-          `<div class="bubble user">${esc(x.q)}</div><div class="bubble"><b>${icon('sparkles', 15)} ${esc(x.engine)}</b><div>${esc(x.answer)}</div></div>`,
+          `<div class="bubble user">${esc(x.q)}</div><div class="bubble"><b>${icon('sparkles', 15)} ${esc(x.engine)}${x.topic ? ' · ' + esc(x.topic) : ''}</b><div>${esc(x.answer)}</div></div>`,
       )
       .join('') + (pendingChat ? '<p>正在请求回答…</p>' : '');
-  el.scrollTop = el.scrollHeight;
+  if (el.closest('.hpAdvisor')) {
+    el.hidden = !chatHistory.length && !pendingChat;
+    $('.hpWelcome', el.closest('.hpAdvisor')).hidden = !el.hidden;
+  }
+  const last = el.lastElementChild;
+  if (last && last.offsetHeight > el.clientHeight) {
+    el.scrollTop += last.getBoundingClientRect().top - el.getBoundingClientRect().top;
+  } else el.scrollTop = el.scrollHeight;
+}
+async function submitChat(question, payload, topic = '', localAnswer = '') {
+  if (pendingChat) return false;
+  const conversation = chatHistory;
+  pendingChat = true;
+  drawChat();
+  try {
+    const reply = localAnswer ? { answer: localAnswer, engine: '本地规则' } : await api('chat', payload);
+    if (chatHistory !== conversation) return false;
+    conversation.push({ q: question, topic, ...reply });
+    return true;
+  } finally {
+    pendingChat = false;
+    drawChat();
+  }
 }
 pages.assistant = async (id) => {
   const config = admin() ? await api('connections') : {},
@@ -441,7 +527,7 @@ pages.assistant = async (id) => {
        .join(''),
      'id="scope"',
    ) +
-     `<div id="contextPreview"></div>` +
+     `<div id="contextGrain" hidden>${select('经营品类', 'contextCommodity', grainOpts(grainChoice, '全部品类'), 'id="contextCommodity"')}</div><div id="contextPreview"></div>` +
      box(
        m
          ? '选模型时，问题、所选摘要和最近四轮模型对话会发往已配置的服务。换主题可先清空对话。'
@@ -457,14 +543,26 @@ pages.assistant = async (id) => {
     b = $('[type=submit]', form),
     q = form.elements.question;
   drawChat();
-  const context = () => ({ scope: scope.value, trial: scope.value === 'pricing' ? askData : null });
+  const context = () => ({
+    scope: scope.value,
+    trial:
+      scope.value === 'pricing'
+        ? askData
+        : scope.value === 'nuts'
+          ? { commodity: $('#contextCommodity').value }
+          : null,
+  });
+  let contextSeq = 0;
+  $('#contextCommodity').onchange = () => scope.onchange();
   scope.onchange = async () => {
+    const seq = ++contextSeq;
+    $('#contextGrain').hidden = scope.value !== 'nuts';
     const v = scope.value,
       out = $('#contextPreview');
     out.textContent = '正在读取…';
     try {
       const r = await api('chat', { ...context(), preview: true });
-      if (scope.value === v) out.textContent = r.summary;
+      if (scope.value === v && seq === contextSeq) out.textContent = r.summary;
     } catch (e) {
       out.textContent = e.message;
     }
@@ -487,19 +585,17 @@ pages.assistant = async (id) => {
     if (pendingChat) return;
     const question = q.value.trim();
     if (!question) return;
-    pendingChat = true;
-    drawChat();
     makeBusy(b, true);
     try {
-      const r = await api('chat', { ...context(), mode: form.elements.mode.value, question });
-      chatHistory.push({ q: question, ...r });
-      q.value = '';
+      if (
+        (await submitChat(question, { ...context(), mode: form.elements.mode.value, question })) &&
+        q.value.trim() === question
+      )
+        q.value = '';
     } catch (err) {
       toast(err.message, true);
     } finally {
-      pendingChat = false;
       makeBusy(b, false);
-      drawChat();
     }
   };
 };

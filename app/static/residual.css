@@ -1,0 +1,584 @@
+/* 分级出成：同一行始终对应同一组出成与报价。 */
+.rvSwitch,
+.rvHead,
+.rvIdentity,
+.rvOverview,
+.rvAccount,
+#rvToolbar,
+.rvPartTop,
+.rvPartBottom,
+.rvLotResult,
+.rvLineFoot,
+.rvFoot,
+.rvCheck,
+.rvStressTotal {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rvHead,
+.rvSwitch,
+#rvToolbar,
+.rvLineFoot,
+.rvPartBottom {
+  justify-content: space-between;
+}
+.rvSwitch .tabs {
+  background: #e5eee8;
+}
+.rvOverview {
+  padding: 13px 17px;
+  border-radius: 12px;
+  border: 1px solid #dbe9e0;
+  background: #edf6ee;
+  color: #527161;
+  font-size: 13px;
+}
+.rvOverview .badge {
+  white-space: nowrap;
+}
+.rvAccount {
+  margin-left: auto;
+  gap: 16px;
+}
+.rvAccount b {
+  color: #164932;
+  font-size: 14px;
+}
+#rvToolbar .actions {
+  font-size: 12px;
+  color: #688477;
+}
+#rvToolbar button {
+  font-size: 13px;
+  color: #547664;
+  padding: 5px 16px;
+  border-radius: 7px;
+}
+#rvToolbar .tabs {
+  background: #e3ede7;
+}
+#rvToolbar button.active {
+  background: white;
+  color: var(--green);
+  font-weight: 600;
+  box-shadow: 0 2px 5px #22563414;
+}
+#scenarioFacts {
+  margin-top: 9px;
+  scroll-margin-top: 84px;
+}
+.rvBlank {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 22px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.rvBlank:not(.warn) {
+  color: #dfede7;
+  background: linear-gradient(110deg, #104a39, #207759);
+}
+#scenarioFacts .scenarioStrip {
+  min-height: 0;
+  padding-block: 18px;
+}
+#scenarioFacts strong {
+  font-variant-numeric: tabular-nums;
+}
+#nutSim,
+.rvMix {
+  container: residual / inline-size;
+}
+.rvHead > span,
+.rvPartBottom p,
+.rvBasis,
+.rvHint,
+.rvIdentity span:not(.badge) {
+  font-size: 12px;
+  color: #678173;
+  line-height: 1.65;
+}
+#nutSim fieldset {
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+#nutSim label {
+  min-width: 0;
+}
+#nutSim label > span {
+  font-size: 12px;
+  margin-bottom: 5px;
+  display: block;
+  color: #496357;
+}
+#nutSim select,
+#nutSim .inputbox {
+  height: 36px;
+  border-radius: 8px;
+}
+#nutSim select,
+#nutSim .inputbox input {
+  padding: 6px 9px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#nutSim .inputbox input {
+  height: 34px;
+  appearance: textfield;
+}
+#nutSim .inputbox input::-webkit-inner-spin-button {
+  appearance: none;
+}
+#nutSim .inputbox i {
+  padding-right: 8px;
+  font-size: 11px;
+}
+#nutSim input::placeholder {
+  color: #91a399;
+}
+.rvBase,
+.rvSetup,
+.rvCommon,
+.rvDirectGrid,
+.rvLine,
+.rvShift {
+  display: grid;
+  gap: 12px;
+  align-items: end;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.rvCommon {
+  margin: 18px 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+}
+.rvCommon .rvHint {
+  grid-column: span 2;
+}
+.rvLot {
+  border-radius: 13px;
+  border: 1px solid #d7e6dc;
+  padding: 16px 18px;
+  margin-top: 13px;
+  min-width: 0;
+  background: #fafcfa;
+}
+.rvLot .rvHead {
+  margin-bottom: 14px;
+}
+.rvIdentity b {
+  font-size: 15px;
+  color: #154c38;
+  overflow-wrap: anywhere;
+}
+.rvSetup,
+.rvShift {
+  grid-template-columns: 1fr 1fr 1fr 1.7fr;
+}
+.rvBase {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-top: 11px;
+}
+.rvDirectGrid,
+.rvPartTop {
+  margin-top: 14px;
+  border-top: 1px solid #e4ece6;
+  padding-top: 14px;
+}
+.rvBasis {
+  margin-top: 7px;
+}
+.rvPartTop h3 {
+  margin-right: auto;
+  font-size: 14px;
+  color: #224d3c;
+}
+.rvBalance {
+  color: #08734d;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rvBalance.neg {
+  color: #b03720;
+}
+.rvPart {
+  background: #fff;
+  border: 1px solid #e0e9e2;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 10px 0;
+}
+.rvPart:focus-within {
+  border-color: #8cc5a8;
+  box-shadow: 0 0 0 2px #48a5810c;
+}
+.rvLine {
+  grid-template-columns: 1.05fr 1.08fr 1fr 1fr 0.86fr 1fr 1.08fr auto;
+  gap: 10px;
+}
+.rvLine > .btn {
+  height: 35px;
+  font-size: 12px;
+  padding-inline: 2px;
+}
+.rvLineFoot {
+  font-size: 12px;
+  color: #4f7764;
+  gap: 6px;
+  line-height: 1.6;
+}
+.rvLineFoot:not(:has(span:empty)),
+.rvLineFoot:has(b:not(:empty)) {
+  margin-top: 8px;
+}
+.rvLineFoot b {
+  font-weight: 500;
+  color: #136b4c;
+}
+.rvCheck {
+  font-size: 13px;
+  color: #176445;
+  gap: 6px;
+}
+.rvCheck input {
+  width: 16px;
+  height: 16px;
+  accent-color: #117450;
+}
+.rvPartBottom {
+  gap: 10px;
+}
+#nutSim .rvStress {
+  border-radius: 10px;
+  background: #fff6e6;
+  padding: 12px 15px;
+  margin-top: 12px;
+}
+.rvShiftAnswer:not(:empty) {
+  margin-top: 8px;
+  color: #8a5b14;
+  font-size: 13px;
+}
+.rvStressTotal {
+  background: #fff6e6;
+  color: #855d24;
+  border-radius: 12px;
+  padding: 15px 20px;
+  font-size: 13px;
+}
+.rvLotResult:not(:empty) {
+  border-top: 1px solid #dbe9df;
+  margin-top: 13px;
+  padding-top: 11px;
+  color: #416a55;
+  font-size: 13px;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rvFoot {
+  margin-top: 17px;
+  justify-content: flex-end;
+}
+#rvError {
+  margin-right: auto;
+  color: #b74e2b;
+  font-size: 13px;
+}
+#rvSummary:not(:empty) {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid #e3ece6;
+}
+#rvSummary .rvHead {
+  margin-bottom: 10px;
+}
+#rvSummary .hint,
+.rvMix .hint {
+  font-size: 12px;
+  margin-top: 10px;
+}
+#rvValuation:not(:empty) {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+#rvValuation:empty {
+  display: none;
+}
+.rvMix .rvHead {
+  margin-bottom: 12px;
+}
+.rvMixRow {
+  display: grid;
+  gap: 15px;
+  grid-template-columns: 1.1fr 1.5fr 1fr 1fr 1.05fr;
+  align-items: center;
+  padding: 15px 0;
+  border-top: 1px solid #e4ece6;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.rvMixRow p {
+  font-size: 12px;
+  margin-top: 4px;
+  color: #678073;
+}
+.rvBarPair > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.rvBarPair > div + div {
+  margin-top: 6px;
+}
+.rvBarPair span {
+  height: 7px;
+  flex: 1;
+  background: #ecf1ed;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.rvBarPair i {
+  display: block;
+  background: #1a9568;
+  height: 100%;
+  border-radius: 4px;
+}
+.rvBarPair div + div i {
+  background: #dfac53;
+}
+.rvBarPair small {
+  font-size: 11px;
+  color: #5f796a;
+}
+.rvBarPair b {
+  font-size: 11px;
+  font-weight: 500;
+  min-width: 55px;
+  text-align: right;
+}
+.rvFormula summary {
+  color: #1c6048;
+  font-weight: 600;
+}
+.rvFormula p,
+.rvHistory p {
+  margin: 11px 0 0;
+  color: #537260;
+  font-size: 13px;
+  line-height: 1.85;
+}
+.rvHistory {
+  margin: 18px 0 4px;
+  border: 1px solid #dfeae2;
+  border-radius: 12px;
+  padding: 15px;
+}
+.rvHistory button {
+  margin-top: 14px;
+}
+#rvValuation .kv b,
+.rvHistory .kv b {
+  white-space: normal;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+@container residual (max-width:960px) {
+  .rvLine {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .rvBase {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rvMixRow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rvBarPair {
+    grid-column: span 2;
+  }
+  .rvCommon {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rvCommon .rvHint {
+    grid-column: 1/-1;
+  }
+  .rvSetup,
+  .rvShift {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rvHint {
+    grid-column: 1/-1;
+  }
+}
+@container residual (max-width:620px) {
+  .rvLot {
+    padding: 12px;
+  }
+  .rvPart {
+    padding: 11px;
+  }
+  .rvSetup,
+  .rvBase,
+  .rvShift,
+  .rvDirectGrid,
+  .rvLine,
+  .rvCommon {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .rvIdentity,
+  .rvHead,
+  .rvPartTop {
+    gap: 7px;
+  }
+  .rvPartTop .rvBalance {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .rvMixRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 13px;
+    gap: 11px;
+  }
+  .rvBarPair {
+    grid-row: 3;
+  }
+  .rvHead .btn {
+    padding-inline: 8px;
+  }
+  .rvFoot {
+    gap: 5px;
+  }
+  .rvLotResult:not(:empty) {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .rvLineFoot b {
+    font-size: 11px;
+  }
+}
+@container residual (max-width:340px) {
+  .rvLot {
+    padding: 9px;
+  }
+  .rvPart {
+    padding: 8px;
+  }
+  .rvLine,
+  .rvShift {
+    gap: 9px 5px;
+  }
+  #nutSim .inputbox input {
+    padding-inline: 5px;
+  }
+  #nutSim select {
+    padding-inline: 5px;
+  }
+  #nutSim .inputbox i {
+    padding-right: 4px;
+  }
+  .rvMixRow {
+    grid-template-columns: 1fr;
+  }
+  .rvBarPair {
+    grid-column: auto;
+    grid-row: 2;
+  }
+  .rvHint {
+    font-size: 11px;
+  }
+}
+@media (max-width: 790px) {
+  .rvSwitch,
+  .rvOverview,
+  .rvAccount {
+    gap: 8px;
+  }
+  .rvSwitch .btn {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .rvAccount {
+    margin: 0;
+  }
+  #scenarioFacts strong {
+    font-size: 19px;
+  }
+  #scenarioFacts .scenarioStrip > div {
+    padding-inline: 12px;
+  }
+  .rvBlank {
+    font-size: 13px;
+    padding: 14px;
+  }
+  .rvHead h2 {
+    font-size: 16px;
+  }
+  #rvToolbar h2 {
+    font-size: 16px;
+  }
+  #rvToolbar button {
+    padding-inline: 10px;
+  }
+  .rvFoot .btn {
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+  .rvSwitch .grainBar {
+    max-width: 100%;
+  }
+}
+.rvLimit:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 13px;
+  background: #edf5ef;
+  border: 1px solid #d9ebdf;
+  color: #375f4d;
+  font-size: 13px;
+  line-height: 1.6;
+  gap: 7px;
+  border-radius: 10px;
+  padding: 12px 15px;
+  overflow-wrap: anywhere;
+}
+.rvLimit > div,
+.rvLimit b {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+.rvLimit b {
+  gap: 6px;
+  color: #096543;
+}
+.rvLimit p {
+  font-size: 12px;
+  width: 100%;
+  color: #617a6d;
+}
+.rvLimit strong {
+  color: #076348;
+}
+.rvLimit:empty {
+  display: none;
+}
+#rvToolbar #rvJump {
+  color: #116948;
+  font-size: 12px;
+  padding: 4px 8px;
+}
+#rvToolbar #rvJump:hover {
+  background: #e5efe8;
+}
+#rvValuation {
+  scroll-margin-top: 86px;
+}

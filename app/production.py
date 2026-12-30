@@ -62,6 +62,17 @@ def initialize(db, password=None):
             raise ValueError("账套中已有数据但缺少账号，请检查备份")
     db.executescript((ROOT / "app/schema.sql").read_text(encoding="utf-8"))
     with transaction(db):
+        if "variety" not in {r[1] for r in db.execute("PRAGMA table_info(nut_lots)")}:
+            db.execute("ALTER TABLE nut_lots ADD COLUMN variety TEXT NOT NULL DEFAULT ''")
+        if "commodity" not in {r[1] for r in db.execute("PRAGMA table_info(nut_lots)")}:
+            db.execute("ALTER TABLE nut_lots ADD COLUMN commodity TEXT NOT NULL DEFAULT '花生米'")
+            db.execute(
+                """INSERT INTO grain_slices SELECT d.id,'花生米',COALESCE(sum(x.qty),0),COALESCE(sum(x.cost),0),d.revenue,d.cogs,d.expense,d.outlay,coalesce(json_extract(d.data,'$.fees'),'{}') FROM nut_docs d LEFT JOIN nut_lines x ON x.doc=d.id GROUP BY d.id"""
+            )
+        if db.execute(
+            "SELECT 1 FROM nut_docs d WHERE NOT EXISTS (SELECT 1 FROM grain_slices g WHERE g.doc=d.id) LIMIT 1"
+        ).fetchone():
+            raise ValueError("品类分摊记录缺失，请核对备份")
         if password and not db.execute("SELECT 1 FROM users").fetchone():
             create_owner(db, "管理员", password)
         if (

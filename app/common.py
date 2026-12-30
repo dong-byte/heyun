@@ -2,7 +2,8 @@
 
 import re
 from datetime import date, datetime, timedelta, timezone
-from decimal import ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, ROUND_FLOOR, ROUND_CEILING
+from fractions import Fraction
 from decimal import Decimal as D
 
 CN = timezone(timedelta(hours=8))
@@ -72,5 +73,16 @@ def grams(value, minimum=0):
 def fixed(n, digits=2, rounding=ROUND_HALF_UP):
     if n is None:
         return None
+    if isinstance(n, Fraction):
+        # 逐步折重、按批分摊和账期费率可能产生循环小数。精确判断末位，避免临界价多进一档。
+        magnitude, remainder = divmod(abs(n.numerator) * 10**digits, n.denominator)
+        if rounding == ROUND_HALF_UP:
+            increment = remainder * 2 >= n.denominator
+        elif rounding in (ROUND_CEILING, ROUND_FLOOR):
+            increment = bool(remainder) and ((rounding == ROUND_CEILING) == (n > 0))
+        else:
+            raise ValueError("未支持的分数舍入方式")
+        units = (magnitude + int(increment)) * (-1 if n < 0 else 1)
+        return format(D(f"{units}e-{digits}"), "f")
     v = D(n).quantize(D(1).scaleb(-digits), rounding=rounding)
     return format(abs(v) if not v else v, "f")

@@ -267,7 +267,7 @@ async function reports() {
   content(
     titleBar(
       '经营报表',
-      '上方四项为通用购销账，下方汇总花生及通用业务。按有效单据的业务日期核算。',
+      '上方四项为通用购销账，下方汇总粮油及通用业务。按有效单据的业务日期核算。',
       button('exportReport', '导出 CSV', 'download') + button('print', '打印报表', 'printer', 'primary'),
     ) +
       `<form id="period" class="filters">${dateInput('起始日期', 'start', periodStart)}${dateInput('结束日期', 'end', periodEnd)}<button class="btn primary">查询</button></form><div class="metrics">${stat('销售收入', '¥ ' + yuan(t.revenue)) + stat('销售成本', '¥ ' + yuan(t.cost)) + stat('费用与损耗', '¥ ' + yuan(t.loss + t.fees + t.expense)) + stat('经营利润', '¥ ' + yuan(t.profit), t.profit < 0 ? 'neg' : 'pos')}</div>` +
@@ -284,7 +284,7 @@ async function reports() {
               cash(t.profit),
             ),
             tr(
-              '花生业务',
+              '粮油业务',
               yuan(r.peanuts.revenue),
               yuan(r.peanuts.cogs),
               yuan(r.peanuts.expense),
@@ -352,10 +352,19 @@ async function system() {
       button('backup', '数据备份', 'database-backup') +
         button('editUser', '新增用户', 'user-plus', 'primary'),
     ) +
-      `<section class="card data">${tabs('sysTab', { users: '用户与权限', log: '审计日志' }, sysTab)}<div id="sysList"></div></section>` +
-      box(
-        '业务员可录单、维护资料、录入行情并保存方案。只读用户仅可查询、试算和导出。冲销、停用、备份及用户管理仅限管理员。',
-      ),
+      (sysTab === 'users'
+        ? `<div class="grid3 roleSummary">${[
+            ['admin', 'shield-check', '全部业务权限，可管理用户、接口、备份和单据冲销。'],
+            ['staff', 'notebook-pen', '可录单、维护资料、录入行情、保存方案和导出。'],
+            ['viewer', 'eye', '可查询、试算和导出。无法录单或修改经营数据。'],
+          ]
+            .map(
+              ([role, ico, description]) =>
+                `<section class="card"><h2>${icon(ico)}${roleNames[role]} ${badge(a.users.filter((u) => u.enabled && u.role === role).length + ' 人启用', 'muted')}</h2><p class="hint">${description}</p></section>`,
+            )
+            .join('')}</div>`
+        : '') +
+      `<section class="card data">${tabs('sysTab', { users: '用户与权限', log: '审计日志' }, sysTab)}<div id="sysList"></div></section>`,
   );
   if (sysTab === 'users')
     $('#sysList').innerHTML = table(

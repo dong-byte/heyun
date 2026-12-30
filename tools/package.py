@@ -9,7 +9,7 @@ RUNTIME = ROOT / ".runtime/cpython-3.12.15-windows-x86_64-none"
 
 def files(portable):
     for f in (ROOT / "app").rglob("*"):
-        if f.suffix in {".py", ".js", ".svg", ".css", ".html", ".sql"}:
+        if f.suffix in {".py", ".js", ".svg", ".webp", ".css", ".html", ".sql"}:
             yield f
     for name in (
         "README.md",
@@ -18,6 +18,10 @@ def files(portable):
         "requirements.txt",
         "run.py",
         "restore.py",
+        "recover_local.py",
+        "本机找回管理员密码.cmd",
+        "docs/产业链与定价模型.md",
+        "docs/科普中心图文来源.md",
         "server.py",
         "Dockerfile",
         "compose.yaml",
@@ -39,6 +43,7 @@ def files(portable):
         yield ROOT / ".vscode/launch.json"
         yield ROOT / ".vscode/settings.json"
         yield ROOT / "tools/package.py"
+        yield ROOT / "tools/build_statistics.py"
 
 
 def write_package(path, portable):

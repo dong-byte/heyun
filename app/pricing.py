@@ -1,7 +1,8 @@
-"""单品本量利分析。仅处理 Decimal 和普通数据结构，不读写数据库。"""
+"""单品本量利分析。支持十进制与精确分数，不读写数据库。"""
 
 from decimal import ROUND_CEILING, ROUND_FLOOR, localcontext
 from decimal import Decimal as D
+from fractions import Fraction
 
 from .common import fixed, number
 
@@ -40,14 +41,16 @@ def core(p):
     q, c, v, f, price = (p[k] for k in ("qty", "cost", "unit", "fixed", "price"))
     good, net, goal = 1 - p["loss"] / 100, 1 - p["rate"] / 100, p["margin"] / 100
     s = q * good
-    total = q * c + s * v + f
+    # 按投入量和货值变动的费用随情景重新计算，不能视为固定费用。
+    landed = c * (1 + p.get("capital", 0)) + p.get("inbound", 0)
+    total = q * landed + s * v + f
     base = total / (s * net)
     target = total / (s * (net - goal))
     unit_net = price * net - v
-    cm = unit_net - c / good
+    cm = unit_net - landed / good
     profit = price * s * net - total
     bq = f / cm if cm > 0 else None
-    recovery = (q * c + f) / unit_net if unit_net > 0 else None
+    recovery = (q * landed + f) / unit_net if unit_net > 0 else None
     return dict(
         s=s,
         total=total,
@@ -104,32 +107,34 @@ def experiments(p):
     results = []
     for k, label in FACTORS.items():
         x = p[k]
+        exact = isinstance(x, Fraction)
+        value_type = Fraction if exact else D
         if k in ("rate", "loss", "margin"):
             other = p["margin"] if k == "rate" else p["rate"] if k == "margin" else 0
-            top = D("99.99") - other
+            top = value_type("99.99") - other
             # 另一费率已到 99.99% 时，两位小数输入只剩 0 这一点。
             # 试验细化至千分之二个百分点，仍严格保留正分母。
             if top == 0:
-                top = D("0.008")
-            step = min(D(1), top / 4)
+                top = value_type("0.008")
+            step = min(value_type(1), top / 4)
             start = max(0, min(top - 4 * step, x - 2 * step))
             values = [start + i * step for i in range(5)]
             if x not in values:
                 values[min(range(5), key=lambda i: abs(values[i] - x))] = x
         else:
-            values = [x * n / 100 if x else D(i) for i, n in enumerate((80, 90, 100, 110, 120))]
+            values = [x * n / 100 if x else value_type(i) for i, n in enumerate((80, 90, 100, 110, 120))]
         for x1 in values:
             r = core({**p, k: x1})
             results.append(
                 dict(
                     factor=k,
                     label=label,
-                    value=format(x1, "f"),
+                    value=fixed(x1, 10) if exact else format(x1, "f"),
                     baseline=x1 == x,
-                    base=fixed(r["base"], 4),
-                    target=fixed(r["target"], 4),
+                    base=fixed(r["base"], 4, ROUND_CEILING) if exact else fixed(r["base"], 4),
+                    target=fixed(r["target"], 4, ROUND_CEILING) if exact else fixed(r["target"], 4),
                     profit=fixed(r["profit"]),
-                    bq=fixed(r["bq"], 3),
+                    bq=fixed(r["bq"], 3, ROUND_CEILING) if exact else fixed(r["bq"], 3),
                 )
             )
     return results
@@ -150,11 +155,7 @@ def analyze(data, quote=None, stock_cost=None):
         summary = {
             k: fixed(
                 v,
-                4
-                if k in ("base", "target", "cm")
-                else 3
-                if k in ("bq", "s", "recovery", "delta")
-                else 2,
+                4 if k in ("base", "target", "cm") else 3 if k in ("bq", "s", "recovery", "delta") else 2,
             )
             for k, v in r.items()
         }

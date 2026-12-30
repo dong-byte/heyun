@@ -37,11 +37,15 @@ function pricing(id, base) {
     content(
       titleBar(
         '保本定价分析',
-        '通用商品按公斤试算，花生按批次和市斤核算。',
-        link('nutProfit', '花生余货保本', 'scale') +
+        '通用商品按公斤试算，粮油按批次和市斤核算。',
+        link('chain', '产业链定价', 'wheat', 'soft') +
+          link('nutProfit', '出成与余货保本', 'scale') +
           onlyWrite(link('master', '添加商品', 'plus', 'primary')),
-      ) + panel('通用商品', empty('暂无可用商品，请先在基础资料中添加或启用商品。')),
+      ) +
+        '<div id="homeDesk"></div>' +
+        box('本页可直接按斤试算。通用商品按公斤定价，需先在基础资料添加或启用商品。'),
     );
+    pricingDesk.mountHome();
     return;
   }
   const qlist = qByProduct(p.id),
@@ -49,7 +53,11 @@ function pricing(id, base) {
     qid = base?.quote?.id || '',
     mode = base?.mode || (p.qty ? 'stock' : 'custom');
   content(
-    titleBar('保本定价分析', '单品试算 · 参数变化自动重算，不会改动实际库存。', planActions()) +
+    titleBar(
+      '保本定价分析',
+      '单品试算 · 参数变化自动重算，不会改动实际库存。',
+      link('nutProfit', '出成与余货保本', 'scale') + link('chain', '产业链定价', 'wheat') + planActions(),
+    ) +
       `<div class="pricingLayout"><section class="card inputs"><div class="cardhead"><h2>${icon('sliders-horizontal')} 方案参数</h2>${button('resetPricing', '重置输入', 'rotate-ccw', 'text', p.id)}</div>
  <form id="calc">${select('选择商品', 'product', productOpts(p.id))}
  <div class="costbar"><span>现存 ${kg(p.qty)} kg</span><b>移动均价 ${p.cost ? fmt(p.cost, 4) : '—'} 元/kg</b></div>
@@ -73,9 +81,10 @@ function pricing(id, base) {
  <div id="pack">${num('包装占毛重比例', 'pack', a.pack, '%', '.01', 0, 'max="99.99"')}</div>
  <p class="hint">${esc(p.defaults.why)}</p><button class="btn primary full" type="submit">${icon('calculator')}重新计算</button></form>
 </section>
- <div class="results" id="results">${empty('正在计算…')}</div></div>`,
+ <div class="hpColumn">${pricingDesk.fold()}<div class="results" id="results">${empty('正在计算…')}</div></div></div>`,
   );
   const f = $('#calc');
+  f.advisor = pricingDesk.mountChat();
   function switchCost() {
     const stock = f.elements.mode.value === 'stock';
     f.elements.cost.readOnly = stock;
@@ -101,6 +110,7 @@ function pricing(id, base) {
     if (e.target.name === 'mode') switchCost();
     if (e.target.name === 'quote') switchPack();
     result = null;
+    f.advisor.reset();
     calcVersion++;
     clearTimeout(calcTimer);
     $('#results').classList.add('stale');
@@ -118,6 +128,7 @@ async function recompute() {
   d.balance = [p.qty, p.amount];
   const el = $('#results');
   result = null;
+  form.advisor.reset();
   try {
     if (!form.checkValidity()) {
       el.innerHTML = panel('试算结果', empty('请填写投入量、单位成本和试售价，核对各项费用后再试算。'));
@@ -128,6 +139,7 @@ async function recompute() {
     inputData = d;
     result = r;
     el.innerHTML = resultHTML(r);
+    form.advisor.set(r, 'product');
     drawAnalysis();
   } catch (e) {
     if (v === calcVersion) el.innerHTML = box(esc(e.message), 'warn');
@@ -246,6 +258,7 @@ actions.addQuote = () => {
       `<div class="grid2">${dateInput('采价日期', 'day', S.today) + select('计价口径（元/kg）', 'basis', opt('毛重', '毛重') + opt('净重', '净重')) + field('原始品名', 'name', '', 'text', 'required') + field('原始产地', 'origin', '', 'text', 'required') + field('原始规格', 'spec', '', 'text', 'required') + field('批发市场来源', 'source', '', 'text', 'required')}</div><div class="grid3">${num('低价', 'low', '', '', '.01', '.01') + num('均价', 'avg', '', '', '.01', '.01') + num('高价', 'high', '', '', '.01', '.01')}</div>${field('来源链接（HTTPS）', 'url', '', 'url', 'required')}<p class="hint">仅录入按公斤公布的批发价。请勿使用零售、箱价或袋价。</p>`,
     async (d) => {
       await api('quotes', { ...d, unit: '公斤' });
+      focusQuotes([d]);
       await done();
     },
   );

@@ -1,4 +1,4 @@
-"""花生与接口端到端检查。默认离线，--live 额外验证官网。"""
+"""粮油与接口端到端检查。默认离线，--live 额外验证官网。"""
 
 import sys
 from secrets import token_urlsafe
@@ -20,9 +20,7 @@ def workflow(url):
         b = pw.chromium.launch(
             executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe", headless=True
         )
-        p = b.new_page(
-            viewport={"width": 1440, "height": 940}, locale="zh-CN", timezone_id="Asia/Shanghai"
-        )
+        p = b.new_page(viewport={"width": 1440, "height": 940}, locale="zh-CN", timezone_id="Asia/Shanghai")
         p.set_default_timeout(5000)
         errors = []
         p.on("pageerror", lambda e: errors.append(str(e)))
@@ -116,6 +114,18 @@ def workflow(url):
             see('#nutPreview:has-text("5,000.000")')
             shot("weighing")
             submit()
+            nav("home")
+            p.wait_for_selector('#hpQuick [name=source] option[value="1"]', state="attached")
+            p.select_option("#hpQuick [name=source]", "1")
+            assert p.input_value("#hpQuick [name=qty]") == "5000"
+            assert p.input_value("#hpQuick [name=cost]") == "4.270000"
+            assert p.locator("#hpQuick [name=cost]").is_editable() is False
+            p.fill("#hpQuick [name=price]", "5")
+            click("#hpQuick [type=submit]")
+            see('#hpResult:has-text("4.2700")')
+            click("#hpMore")
+            see('#cResults:has-text("4.2700")')
+            assert p.input_value("#cTrial [name=mode]") == "stock"
             nav("peanutStock")
             see("#nutLots")
             click('[data-id="sort:1"]')
@@ -156,7 +166,8 @@ def workflow(url):
                 act("exportNutPlan")
             assert "scenario" in download.value.suggested_filename
             act("askNut")
-            see('#contextPreview:has-text("花生余货试算")')
+            see('#contextPreview:has-text("花生米余货试算")')
+            see('#contextPreview:has-text("累计保本均价 4.2864 元/斤")')
             nav("customers")
             act("nutPerson")
             fill("name", "往来客户测试")

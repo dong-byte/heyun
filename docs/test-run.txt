@@ -1,3 +1,33 @@
+test_auth_and_snapshot (test_chain.ChainTest.test_auth_and_snapshot) ... ok
+test_catalog (test_chain.ChainTest.test_catalog) ... ok
+test_exact_price_boundaries (test_chain.ChainTest.test_exact_price_boundaries) ... ok
+test_fields_and_stock (test_chain.ChainTest.test_fields_and_stock) ... ok
+test_grades (test_chain.ChainTest.test_grades) ... ok
+test_guide_catalog_and_licenses (test_chain.ChainTest.test_guide_catalog_and_licenses) ... ok
+test_investment (test_chain.ChainTest.test_investment) ... ok
+test_login_and_local_recovery (test_chain.ChainTest.test_login_and_local_recovery) ... ok
+test_moisture_mass_and_variable_fees (test_chain.ChainTest.test_moisture_mass_and_variable_fees) ... ok
+test_observations (test_chain.ChainTest.test_observations) ... ok
+test_price_sources (test_chain.ChainTest.test_price_sources) ... ok
+test_upgrade_without_variety (test_chain.ChainTest.test_upgrade_without_variety) ... ok
+test_preview_filter_no_arbitrary_insert (test_czce.DailyApi.test_preview_filter_no_arbitrary_insert) ... ok
+test_roles_dates (test_czce.DailyApi.test_roles_dates) ... ok
+test_data_and_fail_closed (test_czce.DailyRead.test_data_and_fail_closed) ... ok
+test_public_file_date_and_cache (test_czce.DailyRead.test_public_file_date_and_cache) ... ok
+test_service_error_does_not_fall_back (test_czce.DailyRead.test_service_error_does_not_fall_back) ... ok
+test_actual_spot_by_grade (test_grain.GrainLedger.test_actual_spot_by_grade) ... ok
+test_board_previous_period_and_daily_returns (test_grain.GrainLedger.test_board_previous_period_and_daily_returns) ... ok
+test_crush_and_time_window (test_grain.GrainLedger.test_crush_and_time_window) ... ok
+test_day_file_headers (test_grain.GrainLedger.test_day_file_headers) ... ok
+test_futures_rates_and_transaction (test_grain.GrainLedger.test_futures_rates_and_transaction) ... ok
+test_legacy_migration (test_grain.GrainLedger.test_legacy_migration) ... ok
+test_multi_input_requires_products (test_grain.GrainLedger.test_multi_input_requires_products) ... ok
+test_processing_limits_and_quote (test_grain.GrainLedger.test_processing_limits_and_quote) ... ok
+test_quality_and_catalog (test_grain.GrainLedger.test_quality_and_catalog) ... ok
+test_scoped_residual (test_grain.GrainLedger.test_scoped_residual) ... ok
+test_split_mixed_sale_packed_return (test_grain.GrainLedger.test_split_mixed_sale_packed_return) ... ok
+test_board_and_permissions (test_grain.MarketSession.test_board_and_permissions) ... ok
+test_external_preview_then_apply (test_grain.MarketSession.test_external_preview_then_apply) ... ok
 test_custom_preview_and_dedup (test_modules.Integration.test_custom_preview_and_dedup) ... ok
 test_model_isolation_and_memory (test_modules.Integration.test_model_isolation_and_memory) ... ok
 test_reject_private_and_plaintext (test_modules.Integration.test_reject_private_and_plaintext) ... ok
@@ -37,6 +67,6 @@ test_reverse_requires_order_and_keeps_history (test_system.Ledger.test_reverse_r
 test_rounding_and_depletion (test_system.Ledger.test_rounding_and_depletion) ... ok
 
 ----------------------------------------------------------------------
-Ran 37 tests in 33.082s
+Ran 67 tests in 49.174s
 
 OK

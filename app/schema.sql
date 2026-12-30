@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS feed_runs (
 CREATE TABLE IF NOT EXISTS market_cache (
     channel TEXT PRIMARY KEY, ts TEXT NOT NULL, payload TEXT NOT NULL
 ) STRICT;
--- 花生独立分批核算。重量单位为千分之一市斤，货币为分，单价单独保留四位小数。
+-- 粮油分批核算。重量单位为千分之一市斤，货币为分，单价单独保留四位小数。
 CREATE TABLE IF NOT EXISTS nut_people (
  id INTEGER PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, phone TEXT NOT NULL,
  place TEXT NOT NULL, plate TEXT NOT NULL, extra TEXT NOT NULL
@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS nut_docs (
 ) STRICT;
 CREATE TABLE IF NOT EXISTS nut_lots (
  id INTEGER PRIMARY KEY, doc INTEGER NOT NULL REFERENCES nut_docs(id),grade TEXT NOT NULL,
- destination TEXT NOT NULL, raw INTEGER NOT NULL CHECK(raw IN(0,1))
+ destination TEXT NOT NULL, raw INTEGER NOT NULL CHECK(raw IN(0,1)),commodity TEXT NOT NULL DEFAULT '花生米',variety TEXT NOT NULL DEFAULT ''
 ) STRICT;
 CREATE TABLE IF NOT EXISTS nut_lines (
  id INTEGER PRIMARY KEY, doc INTEGER NOT NULL REFERENCES nut_docs(id), lot INTEGER NOT NULL REFERENCES nut_lots(id),
@@ -109,3 +109,30 @@ CREATE VIEW IF NOT EXISTS nut_stock AS
  SELECT l.*,d.day,d.partner,d.plate,sum(x.qty) qty,sum(x.cost) cost
  FROM nut_lots l JOIN nut_docs d ON l.doc=d.id JOIN nut_lines x ON x.lot=l.id
  JOIN nut_docs m ON m.id=x.doc WHERE m.reversed IS NULL AND d.reversed IS NULL GROUP BY l.id;
+-- 按单据与经营品类保存分摊结果。库存来源仍是原始批次流水。
+CREATE TABLE IF NOT EXISTS grain_custom(id INTEGER PRIMARY KEY,name TEXT NOT NULL UNIQUE,template TEXT NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS grain_slices(
+ doc INTEGER NOT NULL REFERENCES nut_docs(id) ON DELETE CASCADE, commodity TEXT NOT NULL,
+ qty INTEGER NOT NULL, cost INTEGER NOT NULL, revenue INTEGER NOT NULL, cogs INTEGER NOT NULL,
+ expense INTEGER NOT NULL,outlay INTEGER NOT NULL,fees TEXT NOT NULL, PRIMARY KEY(doc,commodity)
+) STRICT;
+CREATE INDEX IF NOT EXISTS slice_commodity ON grain_slices(commodity,doc);
+CREATE TABLE IF NOT EXISTS futures_prices(
+ id INTEGER PRIMARY KEY, day TEXT NOT NULL, symbol TEXT NOT NULL, contract TEXT NOT NULL, source TEXT NOT NULL, url TEXT NOT NULL,
+ settle INTEGER NOT NULL CHECK(settle>0),close INTEGER,prev INTEGER,volume INTEGER,interest INTEGER,
+ ts TEXT NOT NULL, author INTEGER NOT NULL REFERENCES users(id), UNIQUE(day,contract,source)
+) STRICT;
+CREATE INDEX IF NOT EXISTS futures_day ON futures_prices(symbol,day,contract);
+CREATE TABLE IF NOT EXISTS spot_prices(
+ id INTEGER PRIMARY KEY, day TEXT NOT NULL, commodity TEXT NOT NULL, grade TEXT NOT NULL, source TEXT NOT NULL,
+ price INTEGER NOT NULL CHECK(price>0), ts TEXT NOT NULL, author INTEGER NOT NULL REFERENCES users(id),
+ UNIQUE(commodity,grade,source,day)
+) STRICT;
+
+-- 产业链档案及试算快照只供经营分析，不生成实际库存、收支或行情。
+CREATE TABLE IF NOT EXISTS chain_records(
+ id INTEGER PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('field','plan')),commodity TEXT NOT NULL,
+ variety TEXT NOT NULL,title TEXT NOT NULL,payload TEXT NOT NULL,ts TEXT NOT NULL,
+ author INTEGER NOT NULL REFERENCES users(id),token TEXT NOT NULL UNIQUE
+) STRICT;
+CREATE INDEX IF NOT EXISTS chain_by_item ON chain_records(commodity,kind,id);

@@ -1,12 +1,21 @@
 'use strict';
 const palette = ['#138461', '#8fc668', '#efa951', '#62b9b5', '#658eca', '#cf91a5', '#9083c9', '#d08455'];
+// 等距横轴的分段三次 Hermite 曲线。转折点斜率归零，同向取调和平均，限制在相邻两点之间。
 function smooth(points) {
+  const slopes = points.slice(1).map((p, i) => p[1] - points[i][1]);
+  const tangent = points.map((_, i) => {
+    if (!i) return slopes[0];
+    if (i === slopes.length) return slopes[i - 1];
+    const a = slopes[i - 1],
+      b = slopes[i];
+    return a * b > 0 ? (2 * a * b) / (a + b) : 0;
+  });
   return points
     .map(([x, y], i) => {
       if (!i) return `M${x},${y}`;
-      const [a, b] = points[i - 1],
-        m = (a + x) / 2;
-      return `C${m},${b} ${m},${y} ${x},${y}`;
+      const [x0, y0] = points[i - 1],
+        d = (x - x0) / 3;
+      return `C${x0 + d},${y0 + tangent[i - 1] / 3} ${x - d},${y - tangent[i] / 3} ${x},${y}`;
     })
     .join(' ');
 }
@@ -19,81 +28,157 @@ function spark(arr, c, id) {
   return `<svg class="spark" viewBox="0 0 92 36"><defs><linearGradient id="s${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${c}" stop-opacity=".23"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs><path d="${line} L90 36H0Z" fill="url(#s${id})"/><path d="${line}" stroke="${c}" stroke-width="2.1" fill="none" stroke-linecap="round"/></svg>`;
 }
 function lineChart(el, labels, series, unit = '元', curved = true, zoom = false) {
-  const w = Math.max(310, el.clientWidth),
-    h = el.clientHeight || 230,
-    l = w < 450 ? 45 : 57,
-    t = 14,
-    b = 32,
-    right = 20,
-    inner = w - l - right;
-  const values = series.flatMap((s) => s.values).map(Number),
-    pad = zoom ? Math.max(0.02, (Math.max(...values) - Math.min(...values)) * 0.25) : 0,
-    max = Math.max(...values, 0.01) + pad,
-    min = zoom ? Math.max(0, Math.min(...values) - pad) : Math.min(0, ...values);
+  series = series.map((s) => ({
+    ...s,
+    values: s.values.map((v) => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v)),
+  }));
+  const values = series.flatMap((s) => s.values).filter(Number.isFinite);
+  if (!values.length || !labels.length) return;
+  const w = Math.max(150, el.clientWidth),
+    h = el.clientHeight || 230;
+  const low = Math.min(...values),
+    high = Math.max(...values);
+  const precision = series[0].digits ?? (unit === '斤' ? 3 : 2);
+  const pad = zoom
+    ? Math.max(10 ** -precision, (high - low) * 0.14, low === high ? Math.abs(low) * 0.005 : 0)
+    : 0;
+  const min = zoom ? (low >= 0 ? Math.max(0, low - pad) : low - pad) : Math.min(0, low);
+  const max = zoom ? high + pad : Math.max(0.01, high);
   const raw = (max - min) / 4,
-    power = 10 ** Math.floor(Math.log10(raw)),
-    step = ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((n) => n * power >= raw) || 10) * power;
-  const bottom = Math.floor(min / step) * step,
-    top = Math.ceil(max / step) * step,
-    xf = (i) => l + (inner * i) / (labels.length - 1),
-    yf = (v) => t + ((top - v) * (h - t - b)) / (top - bottom);
-  let grid = '',
-    lines = '';
-  for (let i = 0; i <= Math.round((top - bottom) / step); i++) {
-    let v = bottom + i * step,
-      y = yf(v);
-    grid += `<path d="M${l} ${y}H${w - right}" stroke="#e3eae6" ${Math.abs(v) < 1e-8 ? '' : 'stroke-dasharray="4 4"'}/><text x="${l - 10}" y="${y + 4}" text-anchor="end">${Math.abs(v) > 99999 ? +(v / 10000).toFixed(2) + '万' : +v.toFixed(4)}</text>`;
+    power = 10 ** Math.floor(Math.log10(raw));
+  const step = Math.max(
+    zoom ? 10 ** -precision : 0,
+    ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((n) => n * power >= raw) || 10) * power,
+  );
+  const bottom = Math.floor(min / step + 1e-9) * step,
+    top = Math.ceil(max / step - 1e-9) * step;
+  const scale = Math.max(Math.abs(top), Math.abs(bottom));
+  const divisor = scale >= 1e8 && step >= 1e5 ? 1e8 : scale >= 1e5 && step >= 10 ? 1e4 : 1;
+  const ticks = Array.from({ length: Math.round((top - bottom) / step) + 1 }, (_, i) => {
+    const value = bottom + i * step;
+    const text =
+      String(+(value / divisor).toFixed(6)) + (divisor === 1 ? '' : divisor === 1e4 ? '万' : '亿');
+    return { value, text };
+  });
+  const dates = labels.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+  const sameYear = dates && labels[0].slice(0, 4) === labels.at(-1).slice(0, 4);
+  const names = labels.map((d) => (sameYear ? d.slice(5) : String(d)));
+  const labelSize = Math.max(...names.map((x) => x.length)) * 6.6;
+  const l = Math.max(34, ...ticks.map((t) => t.text.length * 7 + 15), labelSize / 2),
+    right = Math.max(20, labelSize / 2 + 4);
+  const inner = w - l - right,
+    t = 16,
+    b = 34,
+    count = labels.length;
+  const xf = (i) => (count === 1 ? l + inner / 2 : l + (inner * i) / (count - 1));
+  const yf = (v) => t + ((top - v) * (h - t - b)) / (top - bottom);
+  let grid = ticks
+    .map(({ value, text }) => {
+      const y = yf(value);
+      return `<path d="M${l} ${y}H${w - right}" stroke="${Math.abs(value) < 1e-8 ? '#c6d6cf' : '#e1eae6'}" ${Math.abs(value) < 1e-8 ? '' : 'stroke-dasharray="4 4"'}/><text x="${l - 10}" y="${y + 4}" text-anchor="end">${esc(text)}</text>`;
+    })
+    .join('');
+  const slots = Math.min(count - 1, Math.max(1, Math.floor(inner / (labelSize + 25))));
+  for (let j = 0; j <= slots; j++) {
+    const i = slots ? Math.round((j * (count - 1)) / slots) : 0;
+    grid += `<text x="${xf(i)}" y="${h - 8}" text-anchor="middle">${esc(names[i])}</text>`;
   }
-  const every = Math.max(1, Math.ceil((labels.length - 1) / Math.floor(inner / 46)));
-  labels.forEach((day, i) => {
-    if (i === labels.length - 1 || (i % every === 0 && i < labels.length - every))
-      grid += `<text x="${xf(i)}" y="${h - 5}" text-anchor="middle">${esc(day)}</text>`;
-  });
+  let lines = '';
   series.forEach((s, j) => {
-    const pts = s.values.map((v, i) => [xf(i), yf(+v)]),
-      d = curved ? smooth(pts) : 'M' + pts.map((p) => p.join(',')).join(' L');
     const gid = 'c' + el.id + j;
-    lines += `<defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop stop-color="${s.color}" stop-opacity=".17"/><stop offset="1" stop-color="${s.color}" stop-opacity="0.005"/></linearGradient></defs><path d="${d} L${w - right} ${yf(zoom ? bottom : 0)}H${l}Z" fill="url(#${gid})"/><path d="${d}" stroke="${s.color}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
-    if (labels.length <= 10)
-      lines += pts
-        .map(
-          ([x, y]) =>
-            `<circle cx="${x}" cy="${y}" r="3.7" stroke-width="2" fill="white" stroke="${s.color}"/>`,
-        )
-        .join('');
+    const fill = s.fill ?? (series.length === 1 || !j);
+    if (fill)
+      lines += `<defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop stop-color="${s.color}" stop-opacity=".19"/><stop offset="1" stop-color="${s.color}" stop-opacity=".008"/></linearGradient></defs>`;
+    let pts = [];
+    // 缺测指标在此处断开。零成交是真实的 0，不能与缺测合并。
+    function drawRun() {
+      if (!pts.length) return;
+      if (pts.length > 1) {
+        const d = curved ? smooth(pts) : 'M' + pts.map((p) => p.join(',')).join(' L');
+        if (fill)
+          lines += `<path d="${d} L${pts.at(-1)[0]} ${yf(zoom ? bottom : 0)}H${pts[0][0]}Z" fill="url(#${gid})"/>`;
+        lines += `<path class="chartLine" d="${d}" stroke="${s.color}" stroke-width="${j ? 2 : 2.7}" ${s.dash ? 'stroke-dasharray="6 4"' : ''} fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
+      for (const [x, y] of pts) {
+        if (pts.length > 1 && (count > 22 || s.dash) && x !== xf(count - 1)) continue;
+        const end = x === xf(count - 1);
+        if (end && !j) lines += `<circle cx="${x}" cy="${y}" r="9" fill="${s.color}" opacity=".12"/>`;
+        lines += `<circle class="chartPoint" cx="${x}" cy="${y}" r="${end ? 4.4 : 3.1}" stroke-width="2" fill="${end ? s.color : 'white'}" stroke="${end ? 'white' : s.color}"/>`;
+      }
+      pts = [];
+    }
+    s.values.forEach((value, i) => {
+      if (Number.isFinite(value)) pts.push([xf(i), yf(value)]);
+      else drawRun();
+    });
+    drawRun();
   });
-  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${series.map((s) => s.title).join('、')}趋势">${grid}${lines}<g class="cursor"></g></svg><div class="tip" hidden></div>`;
+  const title = series.map((s) => s.title).join('、');
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${grid}${lines}<g class="cursor"></g></svg><div class="tip" hidden></div>`;
   const tip = $('.tip', el),
     cursor = $('.cursor', el);
-  el.onpointermove = (e) => {
-    const x = e.clientX - el.getBoundingClientRect().left;
-    const i = Math.min(
-      labels.length - 1,
-      Math.max(0, Math.round(((x - l) / inner) * (labels.length - 1))),
+  let current = count - 1;
+  el.tabIndex = 0;
+  el.setAttribute('role', 'slider');
+  el.setAttribute('aria-label', title + '，用左右键逐点查看');
+  el.setAttribute('aria-valuemin', '1');
+  el.setAttribute('aria-valuemax', String(count));
+  const read = (s, i) =>
+    Number.isFinite(s.values[i]) ? fmt(s.values[i], s.digits ?? precision) + ' ' + unit : '—';
+  function describe() {
+    el.setAttribute('aria-valuenow', String(current + 1));
+    el.setAttribute(
+      'aria-valuetext',
+      [labels[current], ...series.map((s) => s.title + ' ' + read(s, current))].join('，'),
     );
+  }
+  function show(i) {
+    current = Math.max(0, Math.min(count - 1, i));
+    const x = xf(current);
     cursor.innerHTML =
-      `<path d="M${xf(i)} ${t}V${h - b}" stroke="#94aba2" stroke-dasharray="3 3"/>` +
+      `<path d="M${x} ${t}V${h - b}" stroke="#7c9e8e" stroke-dasharray="3 3"/>` +
       series
+        .filter((s) => Number.isFinite(s.values[current]))
         .map(
           (s) =>
-            `<circle cx="${xf(i)}" cy="${yf(s.values[i])}" r="5" fill="${s.color}" stroke="white" stroke-width="2"/>`,
+            `<circle cx="${x}" cy="${yf(s.values[current])}" r="5" fill="${s.color}" stroke="white" stroke-width="2"/>`,
         )
         .join('');
     tip.innerHTML =
-      `<b>${esc(labels[i])}</b>` +
+      `<b>${esc(labels[current])}</b>` +
       series
         .map(
           (s) =>
-            `<div><i style="background:${s.color}"></i>${s.title}　${fmt(s.values[i])} ${unit}</div>`,
+            `<div><i style="background:${s.color}"></i>${esc(s.title)}　${esc(read(s, current))}</div>`,
         )
         .join('');
     tip.hidden = false;
-    tip.style.left = (xf(i) > w / 2 ? xf(i) - tip.offsetWidth - 10 : xf(i) + 10) + 'px';
-  };
-  el.onpointerleave = () => {
+    tip.style.left =
+      Math.max(0, Math.min(w - tip.offsetWidth, x > w / 2 ? x - tip.offsetWidth - 12 : x + 12)) + 'px';
+    describe();
+  }
+  const hide = () => {
     tip.hidden = true;
     cursor.innerHTML = '';
   };
+  el.onpointerdown = el.onpointermove = (e) => {
+    const x = e.clientX - el.getBoundingClientRect().left;
+    show(Math.round(((x - l) / inner) * (count - 1)));
+  };
+  el.onpointerleave = (e) => {
+    if (e.pointerType !== 'touch') hide();
+  };
+  el.onblur = hide;
+  el.onfocus = () => show(current);
+  el.onkeydown = (e) => {
+    const indices = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: count - 1 };
+    if (Object.hasOwn(indices, e.key)) {
+      e.preventDefault();
+      show(indices[e.key]);
+    }
+    if (e.key === 'Escape') hide();
+  };
+  describe();
 }
 const dot = (color, name) => `<span class="dot"><i style="background:${color}"></i>${esc(name)}</span>`;
 function donut() {
@@ -194,8 +279,8 @@ function dashboard() {
     )
     .join('');
   const t = S.peanuts;
-  const hero = `<section class="hero"><div><h1>${greet}，${esc(S.user.display)}</h1><p>${S.today.replace(/-/, ' 年 ').replace(/-/, ' 月 ')} 日　星期${'日一二三四五六'[today.getUTCDay()]}<span class="sep"></span>正式账套</p><div class="actions">${link('nuts', '花生收购', 'scale', 'primary')}${link('market/peanut', '花生米行情', 'store', 'soft') + link('reports', '经营报表', 'chart-line', 'soft')}</div></div></section>`;
-  const peanutSummary = `<div class="sectionHead"><h2>花生业务</h2>${link('nutProfit', '余货保本 ›', '', 'text')}</div><div class="metrics nutTotals">${stat('在库重量 · 斤', jin(t.qty)) + stat('库存成本 · 元', yuan(t.cost)) + stat('累计净销售额 · 元', yuan(t.revenue)) + stat('累计已实现利润 · 元', yuan(t.profit), t.profit < 0 ? 'neg' : 'pos')}</div>`;
+  const hero = pricingDesk.headline(greet, today) + '<div id="homeDesk"></div>';
+  const peanutSummary = `<div class="sectionHead"><h2>粮油业务</h2>${link('nutProfit', '余货保本 ›', '', 'text')}</div><div class="metrics nutTotals">${stat('在库重量 · 斤', jin(t.qty)) + stat('库存成本 · 元', yuan(t.cost)) + stat('累计净销售额 · 元', yuan(t.revenue)) + stat('累计已实现利润 · 元', yuan(t.profit), t.profit < 0 ? 'neg' : 'pos')}</div>`;
   const shortcuts = [
     ['nuts', 'scale', '过磅收购', '记录车重、车皮、包数和扣重，收购时可直接新建客户。', '进入收购'],
     [
@@ -205,7 +290,13 @@ function dashboard() {
       '可登记已有库存，按等级和去向跟踪每批余量及成本。',
       '查看批次',
     ],
-    ['market/peanut', 'store', '查询市场报价', '按需查询官网报价，核对采价日期和包装扣重。', '查询行情'],
+    [
+      'varieties',
+      'wheat',
+      '经营品类库',
+      '按品类选择质检、等级与加工去向，也可添加店内专用名称。',
+      '选择品类',
+    ],
     [
       'master',
       'clipboard-list',
@@ -224,14 +315,16 @@ function dashboard() {
       hero +
         peanutSummary +
         `<div class="sectionHead"><h2>${S.nutCount ? '常用操作' : '开始记账'}</h2>${canWrite() ? link('customers', '客户档案 ›', '', 'text') : ''}</div><div class="metrics startGrid">${shortcuts}</div>` +
-        (S.nutCount ? '' : box('已在库的花生可先到「分级与库存」登记期初。新收的花生请直接过磅收购。')),
+        (S.nutCount ? '' : box('已有库存可先到「分级与库存」登记期初。新货可按过磅或整件入库。')),
     );
+    pricingDesk.mountHome();
     return;
   }
   content(`${hero}${peanutSummary}<div class="sectionHead"><h2>通用购销</h2>${onlyWrite(button('newDoc', '新增单据', 'plus', 'small'))}</div><div class="metrics">${cards}</div><div class="dashboardGrid">${panel('经营趋势', `<div class="chartlegend">${dot('#128761', '销售额')}${dot('#edaa40', '经营利润')}<span class="hint">单位 / 元</span></div><div class="chart" id="trend"></div>`, `<div id="trendTabs">${periodTabs()}</div>`, 'trends')}
  ${panel('库存构成', donut(), link('stock', '查看库存 ›', '', 'text muted'), 'inventoryPie')}
  ${panel('最近单据', table(['单据编号', '业务类型', '商品 / 用途', '数量 (kg)', '金额 (元)', '日期'], recent), link('ledger', '全部单据 ›', '', 'text muted'), 'recent')}
  ${panel('库存预警 ' + (warnings.length ? badge(warnings.length, 'amber') : ''), low || empty('暂无库存预警'), link('stock', '查看详情 ›', '', 'text muted'))}</div>`);
+  pricingDesk.mountHome();
   drawTrend();
 }
 function produce(name) {
@@ -247,3 +340,191 @@ function produce(name) {
   return `<svg width="32" height="32" viewBox="0 0 40 40">${shapes[name] || `<circle fill="${name === '苹果' ? '#d95342' : '#ffab34'}" cx="20" cy="23" r="14"/><path d="M20 11Q18 1 34 4Q34 12 20 11" fill="#4a994e"/><path d="M10 21L13 16" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>`}</svg>`;
 }
 pages.home = dashboard;
+
+// 行情以整分或整手传入。统计和窗口均基于原值，曲线只负责展示。
+function priceStudy(rows, field, divisor) {
+  const valid = rows.filter((r) => Number.isFinite(r[field]));
+  if (!valid.length) return null;
+  const first = valid[0][field],
+    last = valid.at(-1)[field];
+  const min = valid.reduce((a, b) => (a[field] <= b[field] ? a : b));
+  const max = valid.reduce((a, b) => (a[field] >= b[field] ? a : b));
+  const avg = valid.reduce((n, r) => n + r[field], 0) / valid.length / divisor;
+  const change = valid.length > 1 ? (last - first) / divisor : null;
+  const pct = first !== 0 && change !== null ? ((last - first) * 100) / first : null;
+  return { valid, min, max, avg, change, pct };
+}
+function movingFive(values) {
+  return values.map((v, i) => {
+    if (i < 4) return null;
+    const window = values.slice(i - 4, i + 1);
+    return window.every(Number.isFinite) ? window.reduce((n, x) => n + x, 0) / 5 : null;
+  });
+}
+function mountPriceStudy(
+  root,
+  { id, title, monthTitle, history, months = [], fields, unit, focusDays, extras = [], preview = false },
+) {
+  const modes = months.length > 1;
+  const batch = focusDays ? history.filter((r) => focusDays.has(r.day)) : [];
+  const preferBatch = batch.length > 1 && batch.length < history.length;
+  let period = preferBatch ? 'batch' : history.length > 30 && !focusDays ? '30' : 'all';
+  let field = Object.keys(fields)[0],
+    cross = modes && history.length === 1;
+  let average = true;
+  const choices = [
+    ...(preferBatch ? [['batch', '本次导入']] : []),
+    ...[7, 30, 90].filter((n) => history.length > n).map((n) => [String(n), '近 ' + n + ' 条']),
+    ['all', '全部'],
+  ];
+  const switches = (key, entries, value) =>
+    `<div class="bdSwitch">${entries.map(([k, t]) => `<button type="button" data-study="${key}" value="${esc(k)}" aria-pressed="${k === value}">${esc(t)}</button>`).join('')}</div>`;
+  function draw() {
+    const data = cross
+      ? months
+      : period === 'batch'
+        ? batch
+        : period === 'all'
+          ? history
+          : history.slice(-Number(period));
+    const axis = (r) => (cross ? r.contract : r.day);
+    const lots = field === 'volume' || field === 'interest';
+    const divisor = lots ? 1 : 100,
+      digits = lots ? 0 : 2,
+      measure = lots ? '手' : unit;
+    const stat = priceStudy(data, field, divisor);
+    const metric = fields[field];
+    const span = cross
+      ? `${months[0].day} · ${data.length} 个交割月`
+      : `${data[0].day}${data.length > 1 ? ' 至 ' + data.at(-1).day : ''} · ${data.length} 个报价日`;
+    const header = `<div class="studyHead"><div><h2>${icon('trending-up', 20)}${esc(cross ? monthTitle : title)}${preview ? badge('查询预览', 'muted') : ''}</h2><p>${esc(span)}</p></div>
+    ${
+      modes
+        ? switches(
+            'mode',
+            [
+              ['time', '按日走势'],
+              ['month', '同日跨月'],
+            ],
+            cross ? 'month' : 'time',
+          )
+        : ''
+    }</div>`;
+    const metrics =
+      Object.keys(fields).length > 1 ? switches('field', Object.entries(fields), field) : '';
+    const range =
+      !cross && choices.length > 1
+        ? `<select data-range aria-label="分析范围">${choices.map(([k, v]) => opt(k, v, period)).join('')}</select>`
+        : '';
+    const controls = metrics || range ? `<div class="studyTools">${metrics}${range}</div>` : '';
+    const values = data.map((r) => r[field]);
+    const series = [
+      {
+        title: metric,
+        color: '#0b845e',
+        digits,
+        values: values.map((x) => (Number.isFinite(x) ? x / divisor : null)),
+      },
+    ];
+    const mean5 = cross ? [] : movingFive(values);
+    const hasMA = mean5.some(Number.isFinite) && !extras.length;
+    if (hasMA && average)
+      series.push({
+        title: '5 日均线',
+        color: '#cf8322',
+        dash: true,
+        digits: lots ? 1 : 3,
+        values: mean5.map((x) => (x === null ? null : x / divisor)),
+      });
+    for (const [k, name, color] of extras)
+      series.push({
+        title: name,
+        color,
+        values: data.map((r) => (r[k] == null ? null : r[k] / divisor)),
+      });
+    const legend = `<div class="studyLegend">${series
+      .filter((s) => !s.dash)
+      .map((s) => dot(s.color, s.title))
+      .join(
+        '',
+      )}${hasMA ? `<button type="button" data-study="average" aria-pressed="${average}" title="按当前范围内连续五条有效记录计算"><i></i>5 日均线</button>` : ''}<span>${esc(measure)}</span></div>`;
+    if (!stat) {
+      root.innerHTML =
+        header +
+        controls +
+        noData(`暂无${metric}`, '当前范围内没有该指标的有效记录，请切换指标或扩大范围。');
+      return;
+    }
+    const { valid, min, max, avg, change, pct } = stat;
+    const start = axis(valid[0]),
+      end = axis(valid.at(-1));
+    const show = (n) => fmt(n, digits);
+    const signed = (n, d) => (n == null ? '—' : (n > 0 ? '+' : '') + fmt(n, d));
+    const cell = (k, v, desc, cls = '') =>
+      `<div><span>${k}</span><strong class="${cls}">${v}</strong><small>${esc(desc)}</small></div>`;
+    const changeText = change == null ? '样本不足' : pct == null ? '起点为零' : signed(pct, 2) + '%';
+    const facts =
+      cell(
+        cross ? '远月 − 近月' : '区间变化',
+        signed(change, digits),
+        changeText,
+        change > 0 ? 'czRise' : change < 0 ? 'czFall' : '',
+      ) +
+      cell('简单均值', fmt(avg, 2), `有效 ${valid.length} / ${data.length} 条`) +
+      cell('最高' + metric, show(max[field] / divisor), axis(max)) +
+      cell('最低' + metric, show(min[field] / divisor), axis(min));
+    const zero = data.filter((r) => r.volume === 0).length;
+    const notes = [];
+    if (valid.length === 1) notes.push('仅 1 条有效记录，暂不计算涨跌。');
+    else if (cross)
+      notes.push(
+        `以 ${start} 为基准，${end} 的${metric}${change === 0 ? '与其持平' : (change > 0 ? '高 ' : '低 ') + show(Math.abs(change)) + ' ' + measure}。`,
+      );
+    else {
+      const changes = [];
+      for (let i = 1; i < values.length; i++)
+        if (Number.isFinite(values[i - 1]) && Number.isFinite(values[i]))
+          changes.push(values[i] - values[i - 1]);
+      if (changes.length)
+        notes.push(
+          `相邻${metric}对比，上升 ${changes.filter((x) => x > 0).length} 次，下降 ${changes.filter((x) => x < 0).length} 次，持平 ${changes.filter((x) => x === 0).length} 次。`,
+        );
+    }
+    if (!cross && hasMA && average && Number.isFinite(mean5.at(-1))) {
+      const diff = (values.at(-1) - mean5.at(-1)) / divisor;
+      notes.push(
+        `最后一天的${metric}${diff === 0 ? '与 5 日均线持平' : (diff > 0 ? '高于' : '低于') + ' 5 日均线 ' + fmt(Math.abs(diff), lots ? 1 : 3) + ' ' + measure}。`,
+      );
+    }
+    if (zero) notes.push(`含 ${zero} 条零成交记录。`);
+    if (data.length > valid.length) notes.push(`缺报 ${data.length - valid.length} 条，按空缺处理。`);
+    const caption = cross
+      ? '横轴为同一天的交割月份，按近月到远月排列。'
+      : `按报价日排列，跳过未采集日。${hasMA && average ? '均线取图内最近 5 条完整记录的算术平均。' : ''}`;
+    root.innerHTML =
+      header +
+      controls +
+      `<div class="studyBody"><div>${legend}<div class="chart" id="${id}"></div></div>
+    <div class="studySide"><div class="studyStats">${facts}</div><div class="studyReading"><b>${esc(metric)}分析 · ${esc(measure)}</b><p>${esc(notes.join(''))}</p></div></div></div>
+    <div class="studyNote">${icon('info', 14)}<span>${esc(caption)}${valid.length > 1 ? '平滑连线仅辅助阅读，悬停或轻触查看原值。' : ''}</span></div>`;
+    plotSeries($('#' + id, root), data.map(axis), series, measure, true);
+  }
+  root.onclick = (e) => {
+    const b = e.target.closest('[data-study]');
+    if (!b) return;
+    if (b.dataset.study === 'mode') cross = b.value === 'month';
+    if (b.dataset.study === 'field') field = b.value;
+    if (b.dataset.study === 'average') average = !average;
+    draw();
+    $$('[data-study]', root)
+      .find((x) => x.dataset.study === b.dataset.study && x.value === b.value)
+      ?.focus({ preventScroll: true });
+  };
+  root.onchange = (e) => {
+    if (!e.target.matches('[data-range]')) return;
+    period = e.target.value;
+    draw();
+    $('[data-range]', root)?.focus({ preventScroll: true });
+  };
+  draw();
+}

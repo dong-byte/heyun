@@ -31,7 +31,7 @@ from .ledger import (
     transaction,
 )
 from .production import initialize, create_owner, DailyBackup, LoginLimit
-from . import nuts, modules
+from . import nuts, modules, grains
 from .services import (
     calculate,
     case_table,
@@ -67,9 +67,7 @@ def create_app(config=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     if app.config.get("DEMO") or path.name.lower() == "demo.sqlite":
         raise ValueError("正式版只接受独立业务账套")
-    if (not path.exists() or path.stat().st_size == 0) and (
-        path.parent / "backups" / path.stem
-    ).exists():
+    if (not path.exists() or path.stat().st_size == 0) and (path.parent / "backups" / path.stem).exists():
         raise ValueError("发现历史备份但主账套缺失或为空。请检查文件路径并恢复账套。")
     db = connect(path)
     try:
@@ -146,6 +144,13 @@ def create_app(config=None):
                 "nuts_undo",
                 "feed_apply",
                 "feed_query",
+                "add_grain",
+                "future_apply",
+                "future_manual",
+                "spot_manual",
+                "market_remove",
+                "chain_field",
+                "chain_plan",
             )
         ):
             try:
@@ -162,9 +167,7 @@ def create_app(config=None):
     @app.after_request
     def headers(response):
         response.headers["X-Heheng"] = "business"
-        response.headers["Cache-Control"] = (
-            "no-store" if request.path.startswith("/api/") else "no-cache"
-        )
+        response.headers["Cache-Control"] = "no-store" if request.path.startswith("/api/") else "no-cache"
         response.headers.update(
             {
                 "X-Content-Type-Options": "nosniff",
@@ -240,10 +243,23 @@ def create_app(config=None):
     def login():
         if not attempts.admit(request.remote_addr):
             return jsonify(error="登录尝试过多，请在一分钟后重试"), 429
-        login_name = str(g.data.get("username", "")).strip()[:32]
-        u = g.db.execute("SELECT * FROM users WHERE username=? AND enabled=1", (login_name,)).fetchone()
-        if not u or not check_password_hash(u["password"], str(g.data.get("password", ""))):
-            return jsonify(error="账号、密码错误或账号已停用"), 400
+        login_name = str(g.data.get("username", "")).strip()
+        # 账号优先。即便账号已停用也不能回退到别人的同名称呼。
+        u = g.db.execute("SELECT * FROM users WHERE username=? COLLATE NOCASE", (login_name,)).fetchone()
+        if u is None and login_name:
+            by_display = g.db.execute(
+                "SELECT * FROM users WHERE display=? COLLATE NOCASE LIMIT 2", (login_name,)
+            ).fetchall()
+            if len(by_display) == 1:
+                u = by_display[0]
+        if (
+            not u
+            or not u["enabled"]
+            or not check_password_hash(u["password"], str(g.data.get("password", "")))
+        ):
+            return jsonify(
+                error="账号或密码有误，或账号已停用。称呼重名时请使用账号，首位管理员账号是 admin。"
+            ), 400
         attempts.clear(request.remote_addr)
         app.extensions["connections"].forget()
         session.clear()
@@ -280,10 +296,17 @@ def create_app(config=None):
         db = g.db
         with transaction(db, False):
             return jsonify(
+                farmLinks=rows(
+                    db,
+                    "SELECT id,title,variety,commodity,json_extract(payload,'$.origin') origin FROM chain_records WHERE kind='field' ORDER BY id DESC",
+                )
+                if g.user["role"] != "viewer"
+                else [],
+                profiles=grains.profiles(db),
+                outputs=sorted(grains.SECONDARY),
+                symbols=grains.SYMBOLS,
                 peanuts=nuts.financial(db),
-                nutCount=db.execute("SELECT COUNT(*) FROM nut_docs WHERE reversed IS NULL").fetchone()[
-                    0
-                ],
+                nutCount=db.execute("SELECT COUNT(*) FROM nut_docs WHERE reversed IS NULL").fetchone()[0],
                 products=catalog(db),
                 parties=rows(
                     db,
@@ -495,7 +518,7 @@ def create_app(config=None):
                     [],
                     ["业务", "销售净额", "已售成本", "费用与报损", "经营利润"],
                     [
-                        "花生业务",
+                        "粮油业务",
                         *(fixed(D(t[k]) / 100) for k in ("revenue", "cogs", "expense", "profit")),
                     ],
                     ["两账合计利润", fixed(D(t["profit"] + r["totals"]["profit"]) / 100)],
@@ -506,9 +529,7 @@ def create_app(config=None):
                 table = case_table(compare_cases(g.db))
         elif area == "analysis":
             r = (
-                json.loads(
-                    one(g.db, "SELECT snapshot FROM plans WHERE id=?", (key(data["id"]),))["snapshot"]
-                )
+                json.loads(one(g.db, "SELECT snapshot FROM plans WHERE id=?", (key(data["id"]),))["snapshot"])
                 if data.get("id")
                 else calculate(g.db, data)
             )
@@ -590,14 +611,10 @@ def create_app(config=None):
             {"Content-Type": "application/json"},
         )
         try:
-            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
-                req, timeout=60
-            ) as res:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=60) as res:
                 answer = json.load(res)["message"]["content"]
         except (OSError, KeyError, ValueError, TypeError):
-            raise ValueError(
-                "本地模型暂不可用，请检查 Ollama 服务和模型名。公式计算仍可使用。"
-            ) from None
+            raise ValueError("本地模型暂不可用，请检查 Ollama 服务和模型名。公式计算仍可使用。") from None
         return jsonify(answer=answer)
 
     modules.register(app, write, attachment, csv_bytes)

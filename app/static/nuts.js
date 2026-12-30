@@ -2,13 +2,13 @@
 let N;
 const jin = (n) => (n / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 3 });
 const hs = (id) => 'HS' + String(id).padStart(6, '0');
-const batchName = (x) => `B${x.id} · ${x.grade} · ${jin(x.qty)} 斤`;
+const batchName = (x) => `B${x.id} · ${x.commodity} · ${x.grade} · ${jin(x.qty)} 斤`;
 const nutLink = (id, label = hs(id)) => button('nutDetail', label, '', 'text', id);
 const nutActions = (kind, style = '', id = '') =>
   onlyWrite(
     button(
       'nutNew',
-      N.kinds[kind],
+      kind === 'buy' ? '收购入库' : N.kinds[kind],
       {
         buy: 'scale',
         sell: 'truck',
@@ -58,7 +58,7 @@ const nutRow = (d) =>
   tr(
     `${nutLink(d.id)}<p>${d.day}</p>`,
     badge(
-      N.kinds[d.kind],
+      d.kind === 'buy' && d.data.count ? '整件进货' : N.kinds[d.kind],
       { opening: 'blue', buy: 'green', sell: 'blue', sort: 'amber', loss: 'red', fee: 'muted' }[d.kind] ||
         'red',
     ),
@@ -66,28 +66,30 @@ const nutRow = (d) =>
     esc(
       d.lines
         .filter((x) => d.kind !== 'sort' || x.qty > 0)
-        .map((x) => x.grade)
-        .join(' / ') || Object.keys(d.data.fees).join('、'),
+        .map((x) => x.commodity + ' · ' + x.grade)
+        .join(' / ') ||
+        (d.data.commodity || d.slices[0]?.commodity || '') + ' · ' + Object.keys(d.data.fees).join('、'),
     ),
     nutQty(d) ? jin(nutQty(d)) : '—',
     yuan(nutAmount(d)),
     d.reversed ? '—' : cash(d.profit),
     d.reversed ? badge('已冲销', 'muted') : badge('已入账', 'green'),
   );
-pages.nuts = async () => {
+pages.nuts = async (id) => {
   await loadN();
   content(
     titleBar(
-      '花生收购与出货',
-      '按车过磅，按批追踪。花生业务单独按市斤核算，1 公斤 = 2 斤。',
+      '粮油收购与出货',
+      '支持过磅、按件采购和多品类混卖。库存统一按净重核算，1 公斤 = 2 斤。',
       button('nutExport', '导出台账', 'download') +
         nutActions('fee') +
         nutActions('sell') +
         nutActions('buy', 'primary'),
     ) +
       topNut() +
+      grainBar() +
       `<div class="nutFlow">${[
-        ['buy', 'scale', '过磅收购', '扣车皮与包装'],
+        ['buy', 'scale', '收购入库', '过磅或整件进货'],
         ['sort', 'sliders-horizontal', '分级加工', '合批筛选与计损'],
         ['sell', 'truck', '销售出库', '多批分次出货'],
         ['profit', 'chart-line', '余货保本', '核算剩余货值'],
@@ -98,13 +100,13 @@ pages.nuts = async () => {
         )
         .join('')}</div>` +
       panel(
-        '花生业务流水',
-        `<div class="filters"><input id="nsearch" placeholder="查单号、称呼、车牌或等级" aria-label="搜索花生流水"><select id="nkind" aria-label="业务类型">${
+        '粮油业务流水',
+        `<div class="filters"><input id="nsearch" placeholder="查单号、称呼、车牌或等级" aria-label="搜索粮油流水"><select id="nkind" aria-label="业务类型">${
           opt('', '全部类型') +
           Object.entries(N.kinds)
             .map(([k, v]) => opt(k, v))
             .join('')
-        }</select>${field('开始日期', 'from', '', 'date', `id="nstart" max="${S.today}"`) + field('结束日期', 'to', '', 'date', `id="nend" max="${S.today}"`)}</div><div id="nutTable"></div><div id="nutTotals"></div><p class="hint">点击单号查看凭证、打印或退货。分级金额含投入成本与本次加工费，收购金额为货款。冲销记录不计入合计。</p>`,
+        }</select>${field('开始日期', 'from', '', 'date', `id="nstart" max="${S.today}"`) + field('结束日期', 'to', '', 'date', `id="nend" max="${S.today}"`)}</div><div id="nutTable"></div><div id="nutTotals"></div><p class="hint">上方总览和导出覆盖全部品类。流水按整单展示，混卖单的品类分摊请查看数据看板。点击单号可打印或退货。分级金额含投入成本与本次加工费，收购金额为货款。冲销记录不计入合计。</p>`,
         nutActions('back', 'small') + nutActions('reject', 'small') + nutActions('loss', 'small'),
         'data',
       ),
@@ -114,20 +116,36 @@ pages.nuts = async () => {
       kind = $('#nkind').value;
     const docs = N.docs.filter(
       (d) =>
+        (!grainChoice || d.slices.some((x) => x.commodity === grainChoice)) &&
         (!kind || kind === d.kind) &&
         d.day >= $('#nstart').value &&
         d.day <= ($('#nend').value || S.today) &&
-        [hs(d.id), d.plate, d.partner, d.data.reference, d.note, ...d.lines.map((x) => x.grade)]
+        [
+          hs(d.id),
+          d.plate,
+          d.partner,
+          d.data.reference,
+          d.data.origin,
+          d.data.lotCode,
+          ...d.slices.map((x) => x.commodity),
+          d.note,
+          ...d.lines.map((x) => x.grade),
+        ]
           .join(' ')
           .toLowerCase()
           .includes(q),
     );
     bindPages(docs, nutHeaders, nutRow, $('#nutTable'));
     $('#nutTotals').innerHTML =
-      `<div class="totalLine">筛选范围　净销售 ${yuan(sumRows(docs, (d) => (d.reversed ? 0 : d.revenue)))} 元　 · 　已实现利润 ${yuan(sumRows(docs, (d) => (d.reversed ? 0 : d.profit)))} 元</div>`;
+      `<div class="totalLine">所选整单合计　净销售 ${yuan(sumRows(docs, (d) => (d.reversed ? 0 : d.revenue)))} 元　 · 　已实现利润 ${yuan(sumRows(docs, (d) => (d.reversed ? 0 : d.profit)))} 元</div>`;
   }
   $$('.filters input,.filters select').forEach((el) => (el.oninput = filter));
   filter();
+  wireGrain();
+  if (id === 'buy' && canWrite()) {
+    history.replaceState(null, '', '#nuts');
+    actions.nutNew('buy');
+  }
 };
 actions.nutStep = (k) => {
   if (k === 'profit') location.hash = 'nutProfit';
@@ -140,10 +158,14 @@ pages.peanutStock = async () => {
   content(
     titleBar(
       '分级与库存',
-      '每次收购、加工产出形成独立批次，可混合投入、再次分筛或分次出售。',
-      link('nutProfit', '余货保本', 'chart-line') + nutActions('sell') + nutActions('sort', 'primary'),
+      '顶部为全部品类合计。可按批次投入、分级、压榨、碾米和分次出售。',
+      button('processTrial', '加工测算', 'calculator') +
+        link('nutProfit', '余货保本', 'chart-line') +
+        nutActions('sell') +
+        nutActions('sort', 'primary'),
     ) +
       topNut() +
+      grainBar() +
       panel(
         '在库批次',
         `<div class="filters"><input id="bsearch" aria-label="搜索批次" placeholder="查批号、品种、用途或客户"><select id="btype" aria-label="类型">${opt('', '全部批次') + opt('1', '原料') + opt('0', '分级成品')}</select></div><div id="nutLots"></div>`,
@@ -158,8 +180,17 @@ pages.peanutStock = async () => {
     bindPages(
       N.stock.filter(
         (x) =>
+          (!grainChoice || x.commodity === grainChoice) &&
           (!$('#btype').value || +$('#btype').value === x.raw) &&
-          [batchName(x), x.destination, x.partner, x.plate, nFind(x.doc)?.data.reference]
+          [
+            batchName(x),
+            x.destination,
+            x.partner,
+            x.plate,
+            nFind(x.doc)?.data.reference,
+            nFind(x.doc)?.data.origin,
+            nFind(x.doc)?.data.lotCode,
+          ]
             .join(' ')
             .toLowerCase()
             .includes(q),
@@ -176,7 +207,7 @@ pages.peanutStock = async () => {
       (x) =>
         tr(
           `<b>B${x.id}</b> ${nutLink(x.doc)}<p>${x.day}</p>`,
-          `${esc(x.grade)}<p>${badge(x.raw ? '原料' : '成品', x.raw ? 'amber' : 'green')}</p>`,
+          `${esc(x.commodity)} · ${esc(x.grade)}<p>${badge(x.raw ? '原料' : '成品', x.raw ? 'amber' : 'green')} ${nFind(x.doc)?.data.expiry ? '到期 ' + esc(nFind(x.doc).data.expiry) : ''}</p>`,
           esc(
             [nFind(x.doc)?.data.reference, x.destination || x.partner].filter(Boolean).join(' · ') || '—',
           ),
@@ -184,6 +215,10 @@ pages.peanutStock = async () => {
           x.unit,
           yuan(x.cost),
           button('nutTrace', '追溯', '', 'text', x.id) +
+            (hasChain(x.commodity)
+              ? link('chain/' + encodeURIComponent(x.commodity) + '/' + x.id, '定价', '', 'text')
+              : '') +
+            button('processTrial', '测算', '', 'text', 'lot:' + x.id) +
             onlyWrite(
               button('nutNew', '分级', '', 'text', 'sort:' + x.id) +
                 button('nutNew', '出货', '', 'text', 'sell:' + x.id),
@@ -194,6 +229,7 @@ pages.peanutStock = async () => {
   }
   $('#bsearch').oninput = $('#btype').oninput = filter;
   filter();
+  wireGrain();
 };
 actions.nutTrace = (id) => {
   const docs = N.docs.filter((d) => d.lines.some((x) => x.lot === +id));
@@ -231,8 +267,8 @@ pages.customers = async () => {
       button('nutPerson', '新增客户', 'user-plus', 'primary'),
     ) +
       panel(
-        '花生业务往来客户',
-        '<div class="filters"><input id="peopleQ" placeholder="搜索称呼、电话、车牌、打米地点" aria-label="搜索客户"></div><div id="peopleTable"></div>',
+        '粮油业务往来客户',
+        '<div class="filters"><input id="peopleQ" placeholder="搜索称呼、电话、车牌、加工地点" aria-label="搜索客户"></div><div id="peopleTable"></div>',
         badge(N.people.length + ' 位'),
         'data',
       ),
@@ -284,13 +320,21 @@ const readLines = (key) =>
       $$('input,select', el)
         .filter((x) => !x.disabled)
         .map((x) => [
-          x.name === 'attrName' ? 'name' : x.name === 'otherGrade' ? 'grade' : x.name,
+          x.name === 'outCommodity'
+            ? 'commodity'
+            : x.name === 'attrName'
+              ? 'name'
+              : x.name === 'otherVariety'
+                ? 'variety'
+                : x.name === 'otherGrade'
+                  ? 'grade'
+                  : x.name,
           x.value,
         ]),
     ),
   );
 const personFields = (p = {}, pre = '') =>
-  `<div class="grid2">${field('称呼', pre + 'name', p.name, 'text', 'required maxlength="40"') + select('客户类型', pre + 'role', nOpts(N.roles, p.role)) + field('联系电话', pre + 'phone', p.phone, 'tel', 'maxlength="32"') + field('常用车牌', pre + 'plate', p.plate) + field('打米地点 / 经营地址', pre + 'place', p.place)}</div>`;
+  `<div class="grid2">${field('称呼', pre + 'name', p.name, 'text', 'required maxlength="40"') + select('客户类型', pre + 'role', nOpts(N.roles, p.role)) + field('联系电话', pre + 'phone', p.phone, 'tel', 'maxlength="32"') + field('常用车牌', pre + 'plate', p.plate) + field('加工地点 / 经营地址', pre + 'place', p.place)}</div>`;
 actions.nutPerson = (id) => {
   const p = nPeople(id) || { extra: {} };
   formModal(
@@ -316,15 +360,15 @@ let nKind = '',
 const nQty = (title, k = 'qty', v = '', min = '.001') => num(title, k, v, '斤', '.001', min);
 const nPrice = (title, k = 'price', v = '') => num(title, k, v, '元/斤', '.0001', '.0001');
 const lotLine = (id = '') =>
-  `<div class="nline">${select('选择库存批次', 'lot', N.stock.map((x) => opt(x.id, batchName(x), id)).join(''), 'required') + nQty(nKind === 'sort' ? '投入量' : nKind === 'sell' ? '销售净重' : '报损量') + (nKind === 'sell' ? nPrice('销售单价') : '') + button('dropNutLine', '移除', 'x', 'text')}</div>`;
+  `<div class="nline">${select('选择库存批次', 'lot', N.stock.map((x) => opt(x.id, batchName(x), id || N.stock.find((v) => v.commodity === grainChoice)?.id)).join(''), 'required') + (nKind === 'sell' ? select('销售方式', 'sellMode', opt('weight', '称重') + opt('packed', '整件')) : '') + nQty(nKind === 'sort' ? '投入量' : nKind === 'sell' ? '销售净重' : '报损量') + (nKind === 'sell' ? nPrice('销售单价') + packFields() : '') + button('dropNutLine', '移除', 'x', 'text')}</div>`;
 const outputLine = (grade = '', dest = '') =>
-  `<div class="nline">${field('等级 / 筛号', 'grade', grade, 'text', 'required list="gradeNames"') + field('用途', 'destination', dest, 'text', 'list="destNames"') + nQty('产出量') + nPrice('参考售价') + button('dropNutLine', '移除', 'x', 'text')}</div>`;
+  `<div class="nline">${select('产出品类', 'outCommodity', outputOpts('', '沿用原料')) + field('等级 / 筛号', 'grade', grade, 'text', 'required list="gradeNames"') + field('用途', 'destination', dest, 'text', 'list="destNames"') + nQty('产出量') + nPrice('参考售价') + button('dropNutLine', '移除', 'x', 'text')}</div>`;
 actions.addNutLine = (key) => {
   const el = $('#nl-' + key);
   el.insertAdjacentHTML(
     'beforeend',
     key === 'splits'
-      ? `<div class="nline">${field('另计价品种 / 等级', 'otherGrade', '', 'text', 'required list="gradeNames"') + nQty('净重', 'weight') + nPrice('单价', 'unitPrice') + button('dropNutLine', '移除', 'x', 'text')}</div>`
+      ? `<div class="nline">${select('品类', 'outCommodity', grainOpts('', '同主品类')) + field('品种', 'otherVariety', '', 'text', 'maxlength=32') + field('另计价等级', 'otherGrade', '', 'text', 'required list="gradeNames"') + nQty('净重', 'weight') + nPrice('单价', 'unitPrice') + button('dropNutLine', '移除', 'x', 'text')}</div>`
       : key === 'inputs'
         ? lotLine()
         : key === 'outputs'
@@ -341,6 +385,7 @@ actions.dropNutLine = (i, b) => {
 function updateNut() {
   const f = $('#editForm');
   if (!f || !$('#nutPreview')) return;
+  modeFields();
   const d = formData(f),
     fields = f.elements,
     kind = nKind;
@@ -351,7 +396,10 @@ function updateNut() {
     $('#quickPerson').hidden = !isNew;
     $$('input,select', $('#quickPerson')).forEach((e) => (e.disabled = !isNew));
   }
-  if (kind === 'buy') {
+  if (kind === 'buy' && d.buyMode === 'packed') {
+    const due = d.count * d.eachPrice;
+    summary = `实收净重 <b>${fmt(d.count * d.netEach, 3)} 斤</b>　应付货款 <b>¥ ${fmt(due)}</b>　入库成本 <b>¥ ${fmt(due + fees)}</b>`;
+  } else if (kind === 'buy') {
     const weight = (d.gross - d.tare) * (d.weightUnit === '公斤' ? 2 : 1),
       bags = d.bags * d.per,
       net = weight - bags;
@@ -368,12 +416,16 @@ function updateNut() {
     });
     const a = sumRows(readLines('inputs'), (x) => +x.qty),
       b = sumRows(readLines('outputs'), (x) => +x.qty);
-    summary = `投入 <b>${fmt(a, 3)} 斤</b>　产出 <b>${fmt(b, 3)} 斤</b>　差额 <b>${fmt(a - b, 3)} 斤</b>　${Math.abs(a - b - d.waste) < 0.0001 ? '重量相符' : '请核对筛选损耗'}　加工费 ¥ ${fmt(fees)}`;
+    summary = `投入 <b>${fmt(a, 3)} 斤</b>　产出 <b>${fmt(b, 3)} 斤</b>　差额 <b>${fmt(a - b, 3)} 斤</b>　${Math.abs(a - b - d.waste) < 0.0001 ? '重量相符' : '请核对筛选损耗'}　产出率 ${a ? fmt((100 * b) / a) + '%' : '—'}　加工费 ¥ ${fmt(fees)}`;
   } else if (kind === 'sell') {
     const items = readLines('inputs'),
-      a = sumRows(items, (x) => Math.round((x.qty * x.price + 1e-9) * 100) / 100);
+      a = sumRows(items, (x) =>
+        x.sellMode === 'packed'
+          ? x.count * x.eachPrice
+          : Math.round((x.qty * x.price + 1e-9) * 100) / 100,
+      );
     summary = `共 <b>${fmt(
-      sumRows(items, (x) => +x.qty),
+      sumRows(items, (x) => (x.sellMode === 'packed' ? x.count * x.netEach : +x.qty)),
       3,
     )} 斤</b>　货款 <b>¥ ${fmt(a)}</b>　扣销售费后 <b>¥ ${fmt(a - fees)}</b>`;
   } else if (kind === 'back' || kind === 'reject') {
@@ -386,19 +438,21 @@ actions.opening = () => {
   const token = nonce(),
     start = N.docs.find((d) => d.kind === 'opening' && !d.reversed)?.day;
   formModal(
-    '登记花生期初库存',
+    '登记粮油期初库存',
     box(
       '仅登记启用系统前已经在库的货物，每个原批号单独录入一次。请填写剩余库存的总成本，勿重复补录相同的收购单。',
     ) +
-      `<div class="grid2">${dateInput('统一盘点日', 'day', start || S.today) + field('原批号或盘点单行号', 'reference', '', 'text', 'required maxlength="60"') + select('库存类型', 'stage', opt('raw', '原料') + opt('finished', '分级成品')) + field('品种 / 等级', 'grade', '', 'text', 'required maxlength="48"') + nQty('实际结存重量') + num('剩余货物总成本', 'totalCost', '', '元', '.01', '.01') + field('预定用途', 'destination') + field('备注', 'note')}</div><div id="openingCheck" class="totalLine"></div>`,
+      grainFields() +
+      `<div class="grid2">${dateInput('统一盘点日', 'day', start || S.today) + field('原批号或盘点单行号', 'reference', '', 'text', 'required maxlength="60"') + select('库存类型', 'stage', opt('raw', '原料') + opt('finished', '分级成品')) + field('等级 / 规格', 'grade', '', 'text', 'required maxlength="48"') + nQty('实际结存重量') + num('剩余货物总成本', 'totalCost', '', '元', '.01', '.01') + field('预定用途', 'destination') + field('备注', 'note')}</div><div id="openingCheck" class="totalLine"></div>`,
     async (d) => {
-      const r = await api('nuts/post', { ...d, kind: 'opening', token });
+      const r = await api('nuts/post', { ...d, quality: qualityData(d), kind: 'opening', token });
       await done('已登记期初库存');
       actions.nutDetail(r.id);
     },
     '确认入库',
   );
   const f = $('#editForm');
+  wireQuality(f);
   if (start) f.elements.day.readOnly = true;
   f.oninput = () => {
     const d = formData(f);
@@ -412,7 +466,8 @@ actions.opening = () => {
 actions.nutNew = (value) => {
   const [kind, id] = value.split(':');
   nKind = kind;
-  if (['sell', 'sort', 'loss'].includes(kind) && !N.stock.length) throw Error('库存为空，请先过磅收购');
+  if (['sell', 'sort', 'loss'].includes(kind) && !N.stock.length)
+    throw Error('库存为空，请先登记期初或收购入库');
   const buy = kind === 'buy',
     sell = kind === 'sell',
     sort = kind === 'sort',
@@ -436,7 +491,9 @@ actions.nutNew = (value) => {
       '</div>';
     html += `<div id="quickPerson" hidden>${personFields({ role: buy ? '卖粮户' : '食品厂' }, 'new_')}</div>`;
     if (buy)
-      html += `<div class="grid3">${field('打米地点', 'place', sorted[0]?.place) + field('品种 / 原料等级', 'grade', '', 'text', 'required list="gradeNames" placeholder="输入本车品种或等级"') + select('车辆称重单位', 'weightUnit', nOpts(['斤', '公斤']))}</div><div class="grid3">${num('重车总重', 'gross', '', '', '.001', '.001') + num('空车重 / 车皮', 'tare', '', '', '.001') + nPrice('收购单价') + num('包数', 'bags', 0, '包', '1') + nQty('每包扣重', 'per', 0, 0) + field('预定用途（选填）', 'destination', '', 'text', 'list="destNames"')}</div>`;
+      html +=
+        grainFields() +
+        `<div class="grid3">${field('产地 / 加工地点', 'place', sorted[0]?.place) + field('等级 / 规格', 'grade', '', 'text', 'required list="gradeNames" placeholder="可选或自行输入"') + field('预定用途', 'destination', '', 'text', 'list="destNames"')}</div><div class="grid2">${select('进货方式', 'buyMode', opt('weight', '车辆过磅 / 散装称重') + opt('packed', '整件进货'))}</div><div id="wbBuy"><div class="grid3">${select('称重单位', 'weightUnit', nOpts(['斤', '公斤'])) + num('重车 / 毛重', 'gross', '', '', '.001', '.001') + num('空车重 / 车皮', 'tare', '', '', '.001') + nPrice('收购单价') + num('包数', 'bags', 0, '包', '1') + nQty('每包扣重', 'per', 0, 0)}</div>${nBlock('同车另计价 · 质检按主品类记录', 'splits', '', '增加品种')}</div><div id="packBuy" hidden><div class="grid3">${packFields()}</div><p class="hint">每件按实际净重填斤，按件计价。油品请核实净质量，不能把升数直接当斤数。</p></div>`;
   } else {
     if (sort)
       html +=
@@ -444,7 +501,19 @@ actions.nutNew = (value) => {
         nQty('筛选损耗', 'waste', 0, 0);
     html += '</div>';
   }
-  if (buy) html += nBlock('同车另计价 · 剩余净重按主品种计价', 'splits', '', '增加品种');
+  if (sort)
+    html += select(
+      '加工工序',
+      'process',
+      nOpts(['筛选分级', '烘干', '色选', '脱壳', '压榨', '碾米', '制粉', '分装', '混配', '其他']),
+    );
+  if (kind === 'fee')
+    html +=
+      select(
+        '费用归属',
+        'commodity',
+        opt('全店公共费用', '全店公共费用', grainChoice || '全店公共费用') + grainOpts(grainChoice),
+      ) + box('可归到单一品类或记作公共开支。公共开支只从粮油整体利润扣除。');
   if (ret) {
     nutReturns = N.docs
       .filter(
@@ -454,7 +523,7 @@ actions.nutNew = (value) => {
         d.lines.map((x) => ({
           ...x,
           max: Math.min(x.left, kind === 'back' ? Infinity : nSt(x.lot)?.qty || 0),
-          label: `${hs(d.id)} · ${d.partner} · B${x.lot} ${x.grade} · ${x.price} 元/斤`,
+          label: `${hs(d.id)} · ${d.partner} · B${x.lot} ${x.commodity} ${x.grade} · ${x.price} 元/斤`,
         })),
       )
       .filter((x) => x.max > 0);
@@ -477,7 +546,9 @@ actions.nutNew = (value) => {
   if (sort)
     html +=
       nBlock('分级产出', 'outputs', outputLine(), '增加等级') +
-      box('筛选损耗的成本由成品承担。选按参考货值时，每级的分摊权重为产出斤数乘以参考售价。');
+      box(
+        '混合投入不同品类时请明确每项产出品类。副产品单列，实际损耗的成本由产出分担。选按参考货值时，每级的分摊权重为产出斤数乘以参考售价。',
+      );
   const feeNames = [
     '包装费',
     '电费',
@@ -508,16 +579,27 @@ actions.nutNew = (value) => {
     ) +
     '<div id="nutPreview" class="totalLine"></div>';
   const form = formModal(
-    N.kinds[kind],
+    kind === 'buy' ? '收购入库' : N.kinds[kind],
     html,
     async (d) => {
       const data = { kind, day: d.day, note: d.note, token: nonceId };
+      if (buy) Object.assign(data, { packed: d.buyMode === 'packed', quality: qualityData(d) });
       for (const k of [
         'person',
         'place',
         'grade',
+        'variety',
+        'fieldId',
         'destination',
         'weightUnit',
+        'commodity',
+        'process',
+        'origin',
+        'lotCode',
+        'expiry',
+        'count',
+        'netEach',
+        'eachPrice',
         'gross',
         'tare',
         'bags',
@@ -540,6 +622,7 @@ actions.nutNew = (value) => {
         data.place ||= data.newPerson.place;
       }
       for (const k of ['inputs', 'outputs', 'fees', 'extra', 'splits']) data[k] = readLines(k);
+      if (data.packed) data.splits = [];
       const result = await api('nuts/post', data);
       await done(hs(result.id) + ' 已入账');
       actions.nutDetail(result.id);
@@ -547,6 +630,7 @@ actions.nutNew = (value) => {
     '确认入账',
     true,
   );
+  if (buy) wireQuality(form);
   if (trade)
     form.elements.person.onchange = (e) => {
       const p = nPeople(e.target.value);
@@ -565,10 +649,10 @@ actions.nutDetail = (id) => {
     .map(([k, v]) => `${esc(k)} ${yuan(v)} 元`)
     .join('　');
   modal(
-    N.kinds[d.kind] + ' · ' + hs(id),
+    (d.kind === 'buy' && d.data.count ? '整件进货' : N.kinds[d.kind]) + ' · ' + hs(id),
     `<div class="ticket"><div class="row">${badge('手工录入', 'blue')}${badge(d.reversed ? '已冲销' : '有效', d.reversed ? 'red' : 'green')} ${d.day}　${esc(d.operator)}</div>
  ${d.partner ? kv('往来客户 / 车牌', esc(d.partner) + '　' + esc(d.plate)) : ''}${z.place ? kv('地点', esc(z.place)) : ''}
- ${z.net ? kv('重车 − 车皮 − 包装 = 净重（斤）', `${jin(z.gross)} − ${jin(z.tare)} − ${z.bags} × ${jin(z.per)} = ${jin(z.net)}`) + kv('收购货款', `¥ ${yuan(sumRows(d.lines, (x) => x.amount))}`) : ''}
+ ${grainDetails(z)}${z.gross ? kv('重车 − 车皮 − 包装 = 净重（斤）', `${jin(z.gross)} − ${jin(z.tare)} − ${z.bags} × ${jin(z.per)} = ${jin(z.net)}`) + kv('收购货款', `¥ ${yuan(sumRows(d.lines, (x) => x.amount))}`) : ''}
  ${z.reference ? kv('原批号 / 盘点单行号', esc(z.reference)) + kv('期初类型', z.stage === 'raw' ? '原料' : '分级成品') : ''}
  ${z.method ? kv('分摊方式 / 筛选损耗', `${z.method === 'weight' ? '按重量' : '按参考货值'}　${jin(z.waste)} 斤`) : ''}
  ${z.original ? kv('退货原单', nutLink(z.original)) : ''}
@@ -579,7 +663,12 @@ actions.nutDetail = (id) => {
          d.lines.map((x) =>
            tr(
              `<button class="link" data-act="nutTrace" data-id="${x.lot}">B${x.lot}</button>`,
-             esc(x.grade) + ' ' + esc(x.destination),
+             esc(x.commodity) +
+               ' · ' +
+               esc(x.grade) +
+               ' ' +
+               esc(x.destination) +
+               (z.inputQty && x.qty > 0 ? '<p>占投入 ' + fmt((x.qty / z.inputQty) * 100) + '%</p>' : ''),
              jin(x.qty),
              esc(x.price) || '—',
              x.amount ? yuan(x.amount) : '—',
@@ -619,131 +708,14 @@ actions.undoNut = (id) =>
     },
     '确认冲销',
   );
-pages.nutProfit = async () => {
-  await loadN();
-  const t = N.totals;
-  const fees = {};
-  for (const d of N.docs.filter((x) => !x.reversed))
-    for (const [key, v] of Object.entries(d.data.fees)) {
-      const name = (['buy', 'sort'].includes(d.kind) ? '入库 · ' : '当期 · ') + key;
-      fees[name] = (fees[name] || 0) + v;
-    }
-  const priceFor = (x) =>
-    N.docs
-      .find((d) => d.kind === 'sell' && !d.reversed && d.lines.some((l) => l.lot === x.id))
-      ?.lines.find((l) => l.lot === x.id)?.price || x.unit;
-  const fmtInput = (key, x, val, step, max) =>
-    `<input aria-label="${key === 'loss' ? '预计损耗率' : '试售价'} B${x.id}" type="number" value="${val}" name="${key}${x.id}" min="0" max="${max}" step="${step}" required>`;
-  content(
-    titleBar(
-      '余货保本分析',
-      '已卖部分按原批成本结转。下方试算假设现有库存全部处理完毕，不再补货。',
-      link('market/peanut', '花生米行情', 'store') +
-        (N.stock.length
-          ? button('askNut', '带入助手', 'sparkles')
-          : link('assistant', '经营助手', 'sparkles')) +
-        (N.stock.length ? button('exportNutPlan', '导出试算', 'download', 'primary') : ''),
-    ) +
-      `<div class="metrics nutTotals">${stat('累计净销售额 · 元', yuan(t.revenue)) + stat('已售成本 · 元', yuan(t.cogs)) + stat('当期费用及报损 · 元', yuan(t.expense)) + stat('累计已实现利润 · 元', yuan(t.profit), t.profit < 0 ? 'neg' : 'pos')}</div>` +
-      (N.stock.length
-        ? `<div id="scenarioFacts"></div><form class="card" id="nutSim"><div class="cardhead"><h2>分批销售试算</h2>${button('resetNut', '恢复初值', 'rotate-ccw', 'small')}</div><div class="grid2">${num('预计后续费用合计（含加工、运费等）', 'future', 0, '元') + num('目标累计利润', 'target', 0, '元')}</div>${table(
-            [
-              '批次 / 等级',
-              '结存 (斤)',
-              '账面金额 (元)',
-              '预计损耗 (%)',
-              '试售价 (元/斤)',
-              '可售 (斤)',
-              '预计收入',
-              '余货毛利',
-              '本批保本 / 目标价',
-            ],
-            N.stock.map((x) =>
-              tr(
-                `B${x.id} · ${esc(x.grade)}`,
-                jin(x.qty),
-                yuan(x.cost),
-                fmtInput('loss', x, 0, '.01', 100),
-                fmtInput('price', x, priceFor(x), '.0001', 10000),
-                `<span id="av${x.id}"></span>`,
-                `<span id="rev${x.id}"></span>`,
-                `<span id="mar${x.id}"></span>`,
-                `<span id="floor${x.id}"></span>`,
-              ),
-            ),
-          )}<p class="hint">最后一列假设其他批次均按试售价售出，反推本批实现累计保本和目标所需的价格。各行独立推算，不能同时套用。试售价取最近有效出货价，无出货时按单位成本预填。单行毛利未扣后续费用。</p></form>`
-        : box('当前没有余货，净销售额减去已售成本和费用就是已实现利润。')) +
-      `<div class="grid2 nutBottom">${
-        panel(
-          '成本与利润核对',
-          kv('在库成本', yuan(t.cost) + ' 元') +
-            kv('累计实际利润', yuan(t.profit) + ' 元') +
-            kv('累计保本所需收入（未计后续费用）', yuan(Math.max(0, t.cost - t.profit)) + ' 元') +
-            box(
-              '累计保本均价 =（在库成本 + 后续费用 − 已实现利润）÷ 预计可售斤数。余货自身保本均价只考虑在库成本与后续费用。若已收回全部成本，累计保本最低为 0。',
-            ),
-        ) +
-        panel(
-          '费用归集',
-          Object.entries(fees)
-            .map(([k, v]) => kv(esc(k), yuan(v) + ' 元'))
-            .join('') + `<p class="hint">入库费用随库存结转，已入账费用请勿重复填入试算。</p>`,
-        )
-      }</div>`,
-  );
-  if (!N.stock.length) return;
-  const form = $('#nutSim');
-  let latest = null;
-  actions.askNut = () => {
-    if (!latest) throw Error('请先完成有效试算');
-    askData = latest;
-    location.hash = 'assistant/trial';
-  };
-  let seq = 0,
-    timer;
-  async function compute(download = false) {
-    const current = ++seq,
-      d = formData(form);
-    const plans = Object.fromEntries(
-      N.stock.map((x) => [
-        x.id,
-        { qty: x.qty, cost: x.cost, loss: d['loss' + x.id], price: d['price' + x.id] },
-      ]),
-    );
-    try {
-      const payload = { plans, future: d.future, target: d.target, profit: t.profit };
-      const r = await api('nuts/scenario', { ...payload, download }, download);
-      if (download) return;
-      if (!form.isConnected || current !== seq) return;
-      latest = payload;
-      $('#scenarioFacts').innerHTML =
-        `<div class="scenarioStrip"><div><span>累计保本均价 · 元/斤</span><strong>${r.base ?? '不可售'}</strong><p>预计可售 ${fmt(r.available, 3)} 斤</p></div><div><span>余货自身保本 · 元/斤</span><strong>${r.increment ?? '—'}</strong><p>在库成本 ¥ ${yuan(r.cost)}</p></div><div><span>目标均价 · 元/斤</span><strong>${r.goal ?? '—'}</strong><p>距目标还差 ¥ ${yuan(r.gap)}</p></div><div><span>售完后累计利润 · 元</span><strong>${yuan(r.expected)}</strong><p>剩余收入 ¥ ${yuan(r.projected)}</p></div></div>`;
-      for (const x of r.lots) {
-        $('#av' + x.lot).textContent = fmt(x.available, 3);
-        $('#rev' + x.lot).textContent = yuan(x.revenue);
-        $('#mar' + x.lot).innerHTML = cash(x.margin);
-        $('#floor' + x.lot).textContent = x.floor === null ? '不可售' : `${x.floor} / ${x.target}`;
-      }
-    } catch (e) {
-      if (form.isConnected && seq === current)
-        $('#scenarioFacts').innerHTML = box(esc(e.message), 'warn');
-    }
+pages.nutProfit = async (id, name) => {
+  if (!document.querySelector('link[data-residual]')) {
+    const sheet = document.createElement('link');
+    sheet.rel = 'stylesheet';
+    sheet.href = '/static/residual.css';
+    sheet.dataset.residual = '';
+    document.head.append(sheet);
   }
-  form.onsubmit = (e) => e.preventDefault();
-  actions.exportNutPlan = async () => {
-    if (form.reportValidity()) await compute(true);
-  };
-  form.oninput = () => {
-    seq++;
-    latest = null;
-    clearTimeout(timer);
-    $('#scenarioFacts').innerHTML = box('正在核对试算输入…');
-    $$('td span', form).forEach((x) => (x.textContent = '—'));
-    timer = setTimeout(compute, 280);
-  };
-  actions.resetNut = () => {
-    form.reset();
-    compute();
-  };
-  await compute();
+  const module = await import('./residual.js');
+  await module.show(id, name);
 };
